@@ -21,9 +21,9 @@ export default function Hero() {
   })
 
   const highlights = [
-    { value: "Rs. 100", label: "Testers" },
-    { value: "COD", label: "All Pakistan" },
-    { value: "8-12 hrs", label: "Long-lasting" },
+    { value: "4+", label: "Premium Scents" },
+    { value: "8h+", label: "Long-lasting" },
+    { value: "100", label: "Rs. Testers" },
   ]
 
   return (
