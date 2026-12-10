@@ -4,11 +4,9 @@ import { getImageProps } from "next/image"
 import Link from "next/link"
 import { motion, useReducedMotion } from "framer-motion"
 import { ChevronRight, Sparkles } from "lucide-react"
-import { useSiteStats } from "@/lib/hooks/use-site-stats"
 import { HeroReveal } from "@/components/animated-section"
 
 export default function Hero() {
-  const { stats, loading } = useSiteStats()
   const reduceMotion = useReducedMotion()
   const { props: heroImage } = getImageProps({
     src: "/all_png.png",
@@ -22,12 +20,11 @@ export default function Hero() {
     style: { filter: "drop-shadow(0 0 40px rgba(139, 92, 246, 0.3))" },
   })
 
-  const formatNumber = (num: number) => {
-    if (num >= 1000) {
-      return (num / 1000).toFixed(num >= 10000 ? 0 : 1) + "k+"
-    }
-    return num > 0 ? num + "+" : "0"
-  }
+  const highlights = [
+    { value: "Rs. 100", label: "Testers" },
+    { value: "COD", label: "All Pakistan" },
+    { value: "8-12 hrs", label: "Long-lasting" },
+  ]
 
   return (
     <div className="relative h-screen md:h-[600px] lg:h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 overflow-hidden">
@@ -88,22 +85,12 @@ export default function Hero() {
 
           <HeroReveal delay={0.52} blur={false}>
             <div className="mt-12 flex flex-wrap gap-8">
-              <div className="text-center">
-                <div className="text-3xl md:text-4xl font-bold text-white">
-                  {loading ? "..." : formatNumber(stats.totalProducts)}
+              {highlights.map((item) => (
+                <div key={item.label} className="text-center">
+                  <div className="text-3xl md:text-4xl font-bold text-white whitespace-nowrap">{item.value}</div>
+                  <div className="text-slate-400 text-sm">{item.label}</div>
                 </div>
-                <div className="text-slate-400 text-sm">Premium Scents</div>
-              </div>
-              <div className="text-center">
-                <div className="text-3xl md:text-4xl font-bold text-white">
-                  {loading ? "..." : formatNumber(stats.totalCustomers)}
-                </div>
-                <div className="text-slate-400 text-sm">Happy Customers</div>
-              </div>
-              <div className="text-center">
-                <div className="text-3xl md:text-4xl font-bold text-white">100%</div>
-                <div className="text-slate-400 text-sm">Authentic Products</div>
-              </div>
+              ))}
             </div>
           </HeroReveal>
         </div>

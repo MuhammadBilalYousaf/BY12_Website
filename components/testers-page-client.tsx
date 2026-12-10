@@ -74,7 +74,7 @@ export default function TestersPageClient({ initialTesters }: { initialTesters: 
         <PageBreadcrumb
           items={[
             { label: "Home", href: "/" },
-            { label: "Free Testers", href: "/testers" },
+            { label: "Testers", href: "/testers" },
           ]}
         />
       </div>
@@ -124,7 +124,7 @@ export default function TestersPageClient({ initialTesters }: { initialTesters: 
                         <div className="text-center sm:text-left">
                           <h3 className="text-white font-semibold text-lg">Checkout</h3>
                           <p className="text-slate-400 text-sm mt-1">
-                            Only pay delivery, testers are free
+                            Just Rs. 100 per tester + delivery
                           </p>
                         </div>
                       </div>
@@ -217,9 +217,9 @@ export default function TestersPageClient({ initialTesters }: { initialTesters: 
                 </p>
               </div>
               <div>
-                <h3 className="text-lg font-semibold text-[#d4af37] mb-3">💳 Pay Only Shipping</h3>
+                <h3 className="text-lg font-semibold text-[#d4af37] mb-3">💳 Just Rs. 100</h3>
                 <p className="text-slate-300">
-                  The tester samples are completely free! You only pay for delivery charges to get them shipped to you.
+                  Each 3ml tester costs only Rs. 100, plus delivery. Try the scent first, then pick your full bottle.
                 </p>
               </div>
               <div>

@@ -26,7 +26,7 @@ export const faqItems: FAQItem[] = [
   {
     question: "Do you offer samples?",
     answer:
-      "Visit our Testers collection to check available samples, the size listed on each product and current stock. Delivery charges apply to free testers and are shown at checkout.",
+      "Visit our Testers collection to check available samples, the size listed on each product and current stock. Each tester costs Rs. 100; delivery charges are shown at checkout.",
   },
   {
     question: "How should I store my perfume?",

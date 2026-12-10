@@ -93,25 +93,9 @@ export default function Testimonials() {
     }
   }
 
-  // Show loading state
+  // Stay hidden until reviews arrive, so visitors never see a loading message
   if (loading) {
-    return (
-      <section className="py-16 md:py-24 bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 overflow-hidden">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="text-center mb-12 md:mb-16">
-            <h2 className="text-4xl md:text-5xl font-bold text-white mb-4">
-              What Our <span className="text-accent">Customers</span> Say
-            </h2>
-            <p className="text-lg text-slate-300">
-              Loading testimonials...
-            </p>
-          </div>
-          <div className="flex justify-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-accent"></div>
-          </div>
-        </div>
-      </section>
-    )
+    return null
   }
 
   // Don't show section if no testimonials

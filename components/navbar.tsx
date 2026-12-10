@@ -288,7 +288,7 @@ export default function Navbar() {
                 pathname === "/testers" ? "text-accent" : "text-slate-300 hover:text-accent"
               }`}
             >
-              Free Testers
+              Testers
             </Link>
 
             {/* Other Links */}
@@ -599,7 +599,7 @@ export default function Navbar() {
                     pathname === "/testers" ? "text-accent" : "text-slate-300 hover:text-accent"
                   }`}
                 >
-                  Free Testers
+                  Testers
                 </Link>
 
                 {/* Other Links */}

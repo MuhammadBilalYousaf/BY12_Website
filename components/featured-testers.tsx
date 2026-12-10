@@ -95,9 +95,9 @@ export default function FeaturedTesters({ initialTesters = [] }: { initialTester
               <FadeInItem>
                 <div className="bg-slate-800/50 border border-slate-700 rounded-lg p-6 text-center hover:border-[#d4af37]/50 transition-colors">
                   <div className="text-3xl mb-3">🎁</div>
-                  <h3 className="text-white font-semibold mb-2">Completely Free</h3>
+                  <h3 className="text-white font-semibold mb-2">Only Rs. 100</h3>
                   <p className="text-slate-400 text-sm">
-                    Get premium fragrance samples at no cost, pay only for delivery
+                    Try any BY12 scent in a 3ml tester for Rs. 100, plus delivery
                   </p>
                 </div>
               </FadeInItem>
