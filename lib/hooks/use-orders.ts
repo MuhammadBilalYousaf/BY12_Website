@@ -34,6 +34,10 @@ export interface Order {
   total: number
   status: "Pending" | "Processing" | "Shipped" | "Completed" | "Cancelled"
   paymentMethod: string
+  couponCode?: string | null
+  discount?: number
+  referralCode?: string | null
+  appliedCoupon?: string | null // legacy field name
   createdAt: any
   updatedAt?: any
 }

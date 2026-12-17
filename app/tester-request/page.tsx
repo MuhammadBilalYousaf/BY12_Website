@@ -3,7 +3,7 @@
 import { useState, useRef } from "react"
 import { db } from "@/lib/firebase"
 import { collection, addDoc, serverTimestamp } from "firebase/firestore"
-import { trackFormFieldChange, trackFormSubmission, linkGuestInteractionsToEmail, clearGuestId, getOrCreateGuestId } from "@/lib/tracking"
+import { trackFormSnapshot, trackFormSubmission, linkGuestInteractionsToEmail, clearGuestId, getOrCreateGuestId } from "@/lib/tracking"
 import { useAuth } from "@/lib/contexts"
 import Navbar from "@/components/navbar"
 import Footer from "@/components/footer"
@@ -35,24 +35,9 @@ export default function TesterRequestPage() {
     setFormData((prev) => {
       const next = { ...prev, [name]: value }
 
-      if (trackingTimeoutRef.current) {
-        clearTimeout(trackingTimeoutRef.current)
-      }
+      // Save the whole form (batched); nothing typed is lost even if never submitted
 
-      trackingTimeoutRef.current = setTimeout(() => {
-        const emailForTrack =
-          (name === "email" ? value : next.email) || user?.email || ""
-        const guestId = !user ? getOrCreateGuestId() : undefined
-
-        trackFormFieldChange(
-          emailForTrack.toLowerCase(),
-          name,
-          value,
-          "tester_request_form",
-          user?.id,
-          guestId
-        ).catch(() => {})
-      }, 500)
+      trackFormSnapshot("tester_request_form", next)
 
       return next
     })

@@ -2,6 +2,8 @@ import type React from "react"
 import type { Metadata } from "next"
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
+import ReferralCapture from "@/components/referral-capture"
+import FormAutoTracker from "@/components/form-auto-tracker"
 import { AuthProvider, CartProvider, AdminProvider, WishlistProvider } from "@/lib/contexts"
 import { Toaster } from "@/components/ui/toaster"
 import { OrganizationSchema, WebsiteSchema, LocalBusinessSchema } from "@/components/seo-schemas"
@@ -85,6 +87,8 @@ export default function RootLayout({
               <CartProvider>
                 <WishlistProvider>
                   <VisitorTracker />
+                  <ReferralCapture />
+                  <FormAutoTracker />
                   <GoogleAnalytics />
                   <div id="main-content">
                     <PageTransition>

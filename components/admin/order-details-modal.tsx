@@ -126,6 +126,21 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onUpdateStat
                 <span className="text-gray-400">Subtotal</span>
                 <span className="text-white">Rs. {order.subtotal.toFixed(2)}</span>
               </div>
+              {(order.couponCode || order.appliedCoupon) && (
+                <div className="flex justify-between">
+                  <span className="text-gray-400">Coupon</span>
+                  <span className="text-amber-300 font-semibold">
+                    {String(order.couponCode || order.appliedCoupon).toUpperCase()}
+                    {order.discount ? ` (-Rs. ${Number(order.discount).toFixed(2)})` : ""}
+                  </span>
+                </div>
+              )}
+              {order.referralCode && order.referralCode !== (order.couponCode || "").toUpperCase() && (
+                <div className="flex justify-between">
+                  <span className="text-gray-400">Came via link</span>
+                  <span className="text-white">{order.referralCode}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-gray-400">Shipping</span>
                 <span className="text-white">Rs. {order.shipping.toFixed(2)}</span>

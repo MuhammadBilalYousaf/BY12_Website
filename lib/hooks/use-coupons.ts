@@ -16,6 +16,12 @@ export interface Coupon {
   allowedEmails?: string[]
   usedByEmails?: string[]
   isPersonalized?: boolean
+  influencerName?: string
+  commissionType?: "percent" | "fixed"
+  commissionValue?: number
+  trackingOnly?: boolean
+  clicks?: number
+  clicksByDay?: Record<string, number>
   createdAt?: any
   updatedAt?: any
 }
@@ -134,6 +140,11 @@ export function useCoupons() {
       // Check if coupon is active
       if (!coupon.isActive) {
         return { valid: false, error: "This coupon is no longer active" }
+      }
+
+      // Tracking-only influencer codes give no discount
+      if (coupon.trackingOnly) {
+        return { valid: false, error: "This code is not a discount coupon" }
       }
       
       // Check if coupon is restricted to specific emails

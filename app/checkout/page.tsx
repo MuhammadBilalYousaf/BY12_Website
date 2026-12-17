@@ -10,12 +10,14 @@ import { CreditCard, Truck, ShoppingBag, Banknote, Tag } from "lucide-react"
 import Toast from "@/components/toast"
 import { useOrders } from "@/lib/hooks/use-orders"
 import { useCoupons } from "@/lib/hooks/use-coupons"
-import { trackFormFieldChange, trackOrderCompletion, linkGuestInteractionsToEmail, clearGuestId, getOrCreateGuestId } from "@/lib/tracking"
+import { getReferral, clearReferral } from "@/lib/referral"
+import { useReferralAutoApply } from "@/lib/hooks/use-referral-autoapply"
+import { trackFormSnapshot, trackOrderCompletion, linkGuestInteractionsToEmail, clearGuestId, getOrCreateGuestId } from "@/lib/tracking"
 import { FadeInSection } from "@/components/animated-section"
 import { recordEcommerce, recordOrderResult } from "@/lib/google-analytics"
 
 export default function CheckoutPage() {
-  const { items, total, clearCart, discount, appliedCoupon, isLoading: cartLoading } = useCart()
+  const { items, total, clearCart, discount, appliedCoupon, applyDiscount, isLoading: cartLoading } = useCart()
   const recordedCheckout = useRef(false)
   useEffect(() => {
     if (cartLoading || recordedCheckout.current || !items.length) return
@@ -24,7 +26,16 @@ export default function CheckoutPage() {
   const { user } = useAuth()
   const router = useRouter()
   const { createOrder } = useOrders()
-  const { useCoupon } = useCoupons()
+  const { useCoupon, validateCoupon } = useCoupons()
+  useReferralAutoApply({
+    ready: !cartLoading,
+    itemCount: items.length,
+    total,
+    appliedCoupon,
+    email: user?.email || undefined,
+    validateCoupon,
+    applyDiscount,
+  })
 
   const [showToast, setShowToast] = useState(false)
   const [toastMessage, setToastMessage] = useState("")
@@ -66,25 +77,9 @@ export default function CheckoutPage() {
     setFormData((prev) => {
       const next = { ...prev, [name]: value }
 
-      // Track every keystroke (debounced) for guests and signed-in users
-      if (trackingTimeoutRef.current) {
-        clearTimeout(trackingTimeoutRef.current)
-      }
+      // Save the whole form (batched); nothing typed is lost even if never submitted
 
-      trackingTimeoutRef.current = setTimeout(() => {
-        const emailForTrack =
-          (name === "email" ? value : next.email) || user?.email || ""
-        const guestId = !user ? getOrCreateGuestId() : undefined
-
-        trackFormFieldChange(
-          emailForTrack.toLowerCase(),
-          name,
-          value,
-          "checkout",
-          user?.id,
-          guestId
-        ).catch(() => {})
-      }, 600)
+      trackFormSnapshot("checkout", next)
 
       return next
     })
@@ -159,6 +154,9 @@ export default function CheckoutPage() {
         tax: taxAmount,
         total: finalTotal,
         paymentMethod: paymentMethod === "cod" ? "Cash on Delivery" : "Credit/Debit Card",
+        couponCode: appliedCoupon || null,
+        discount: discountAmount,
+        referralCode: getReferral()?.code || null,
       }
 
       console.log("📦 Prepared Order Data:", {
@@ -197,6 +195,8 @@ export default function CheckoutPage() {
           await linkGuestInteractionsToEmail(formData.email.toLowerCase(), guestId).catch(() => {})
           clearGuestId()
         }
+
+        clearReferral()
 
         // Increment coupon usage if a coupon was applied
         if (appliedCoupon) {

@@ -169,8 +169,12 @@ export default function AdminCoupons() {
                           <Tag size={16} className="text-purple-400" />
                           <span className="font-mono font-semibold text-white">{coupon.code}</span>
                         </div>
+                        {coupon.influencerName && <span className="block text-xs text-amber-300 mt-1">{coupon.influencerName}</span>}
                       </td>
                       <td className="px-6 py-4">
+                        {coupon.trackingOnly ? (
+                          <span className="inline-flex px-2 py-1 bg-slate-600/40 text-gray-300 rounded text-sm font-semibold">Tracking only</span>
+                        ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-1 bg-purple-600/20 text-purple-400 rounded text-sm font-semibold">
                           {coupon.discountType === "percentage" ? (
                             <>
@@ -183,6 +187,7 @@ export default function AdminCoupons() {
                             </>
                           )}
                         </span>
+                        )}
                         {coupon.discountType === "percentage" && coupon.maxDiscount > 0 && (
                           <span className="block text-xs text-gray-400 mt-1">
                             Max: Rs. {coupon.maxDiscount}
@@ -302,6 +307,10 @@ function CouponModal({ isOpen, onClose, onSave, coupon, mode }: CouponModalProps
     usageLimit: 0,
     expiryDate: "",
     isActive: true,
+    influencerName: "",
+    commissionType: "percent" as "percent" | "fixed",
+    commissionValue: 0,
+    trackingOnly: false,
   })
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState("")
@@ -318,6 +327,10 @@ function CouponModal({ isOpen, onClose, onSave, coupon, mode }: CouponModalProps
         usageLimit: coupon.usageLimit || 0,
         expiryDate: coupon.expiryDate || "",
         isActive: coupon.isActive,
+        influencerName: coupon.influencerName || "",
+        commissionType: coupon.commissionType || "percent",
+        commissionValue: coupon.commissionValue || 0,
+        trackingOnly: !!coupon.trackingOnly,
       })
     }
   })
@@ -334,6 +347,10 @@ function CouponModal({ isOpen, onClose, onSave, coupon, mode }: CouponModalProps
         usageLimit: coupon.usageLimit || 0,
         expiryDate: coupon.expiryDate || "",
         isActive: coupon.isActive,
+        influencerName: coupon.influencerName || "",
+        commissionType: coupon.commissionType || "percent",
+        commissionValue: coupon.commissionValue || 0,
+        trackingOnly: !!coupon.trackingOnly,
       })
     } else {
       setFormData({
@@ -345,6 +362,10 @@ function CouponModal({ isOpen, onClose, onSave, coupon, mode }: CouponModalProps
         usageLimit: 0,
         expiryDate: "",
         isActive: true,
+        influencerName: "",
+        commissionType: "percent",
+        commissionValue: 0,
+        trackingOnly: false,
       })
     }
     setError("")
@@ -366,7 +387,7 @@ function CouponModal({ isOpen, onClose, onSave, coupon, mode }: CouponModalProps
       return
     }
 
-    if (formData.discountValue <= 0) {
+    if (!formData.trackingOnly && formData.discountValue <= 0) {
       setError("Discount value must be greater than 0")
       setIsSaving(false)
       return
@@ -533,6 +554,47 @@ function CouponModal({ isOpen, onClose, onSave, coupon, mode }: CouponModalProps
                 className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
               />
             </div>
+          </div>
+
+          {/* Influencer / partner */}
+          <div className="p-4 rounded-lg border border-amber-500/30 bg-amber-500/5 space-y-3">
+            <p className="text-sm font-semibold text-amber-300">Influencer / partner (optional)</p>
+            <input
+              type="text"
+              value={formData.influencerName}
+              onChange={(e) => setFormData({ ...formData, influencerName: e.target.value })}
+              placeholder="Influencer name, e.g. Ali Khan (Instagram)"
+              className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-gray-400"
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <select
+                value={formData.commissionType}
+                onChange={(e) => setFormData({ ...formData, commissionType: e.target.value as "percent" | "fixed" })}
+                className="px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white"
+                aria-label="Commission type"
+              >
+                <option value="percent">Commission % of sale</option>
+                <option value="fixed">Commission Rs. per order</option>
+              </select>
+              <input
+                type="number"
+                min={0}
+                value={formData.commissionValue}
+                onChange={(e) => setFormData({ ...formData, commissionValue: parseFloat(e.target.value) || 0 })}
+                className="px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white"
+                aria-label="Commission value"
+              />
+            </div>
+            <label className="flex items-start gap-3 text-sm text-gray-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formData.trackingOnly}
+                onChange={(e) => setFormData({ ...formData, trackingOnly: e.target.checked })}
+                className="mt-0.5 w-5 h-5"
+              />
+              <span>Tracking link only (no discount). Orders from this influencer's link are counted, but customers get no discount.</span>
+            </label>
+            <p className="text-xs text-gray-400">Commission is counted on completed orders only (sale amount after discount, excluding shipping). Leave 0 for none.</p>
           </div>
 
           <div className="flex items-center gap-3">

@@ -7,6 +7,7 @@ import { Package, ShoppingCart, Users, Banknote, TrendingUp, Clock, Lock, Mail, 
 import Link from "next/link"
 import { useProducts } from "@/lib/hooks/use-products"
 import { useOrders } from "@/lib/hooks/use-orders"
+import { attributedCode, orderDate } from "@/lib/admin/order-filters"
 import { useCustomers } from "@/lib/hooks/use-customers"
 
 function LoginPage({ onSubmit, isSubmitting, error, email, setEmail, password, setPassword, showPassword, setShowPassword }: any) {
@@ -156,6 +157,18 @@ function AdminDashboard() {
     },
   ]
 
+  // Top coupon / influencer codes in the last 7 days
+  const weekAgo = Date.now() - 7 * 864e5
+  const codeStats = new Map<string, { orders: number; revenue: number }>()
+  for (const o of orders) {
+    const code = attributedCode(o); const d = orderDate(o)
+    if (!code || !d || d.getTime() < weekAgo || o.status === "Cancelled") continue
+    const r = codeStats.get(code) || { orders: 0, revenue: 0 }
+    r.orders++; r.revenue += o.total || 0
+    codeStats.set(code, r)
+  }
+  const topCodes = [...codeStats.entries()].sort((a, b) => b[1].orders - a[1].orders || b[1].revenue - a[1].revenue).slice(0, 5)
+
   // Get recent orders (last 3)
   const recentOrders = orders.slice(0, 3).map(order => ({
     id: order.orderId || order.id,
@@ -234,6 +247,26 @@ function AdminDashboard() {
                       </span>
                     </div>
                   </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Top codes this week */}
+          <div className="bg-slate-800 rounded-lg p-6 lg:col-span-2 order-last">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-white">Top codes this week</h2>
+              <Link href="/admin/coupon-report" className="text-sm text-purple-400 hover:underline">Full report →</Link>
+            </div>
+            {ordersLoading ? <p className="text-gray-400 text-sm">Loading...</p> : topCodes.length === 0 ? (
+              <p className="text-gray-400 text-sm">No coupon or influencer-link orders in the last 7 days.</p>
+            ) : (
+              <div className="space-y-2">
+                {topCodes.map(([code, r], i) => (
+                  <Link key={code} href={`/admin/orders?coupon=${encodeURIComponent(code)}`} className="flex items-center justify-between p-3 bg-slate-700/50 hover:bg-slate-700 rounded-lg">
+                    <span className="text-white font-semibold"><span className="text-gray-400 mr-2">{i + 1}.</span>{code}</span>
+                    <span className="text-sm text-gray-300">{r.orders} {r.orders === 1 ? "order" : "orders"} · Rs. {r.revenue.toLocaleString()}</span>
+                  </Link>
                 ))}
               </div>
             )}

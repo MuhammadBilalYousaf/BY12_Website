@@ -10,6 +10,7 @@ import { useCart, useAuth } from "@/lib/contexts"
 import { Trash2, Plus, Minus, ShoppingBag, ArrowLeft, Tag, Loader2 } from "lucide-react"
 import Toast from "@/components/toast"
 import { useCoupons } from "@/lib/hooks/use-coupons"
+import { useReferralAutoApply } from "@/lib/hooks/use-referral-autoapply"
 import { FadeInSection } from "@/components/animated-section"
 import { toSlug } from "@/lib/utils"
 import { recordEcommerce } from "@/lib/google-analytics"
@@ -30,6 +31,21 @@ export default function CartPage() {
   const [toastMessage, setToastMessage] = useState("")
   const [toastType, setToastType] = useState<"success" | "error">("success")
   const [isValidating, setIsValidating] = useState(false)
+
+  useReferralAutoApply({
+    ready: !isLoading,
+    itemCount,
+    total,
+    appliedCoupon,
+    email: user?.email || undefined,
+    validateCoupon,
+    applyDiscount,
+    onApplied: (code, amount) => {
+      setToastMessage(`Coupon "${code}" applied from your link! You saved Rs.${amount.toFixed(2)}`)
+      setToastType("success")
+      setShowToast(true)
+    },
+  })
 
   const handleApplyCoupon = async () => {
     const code = couponCode.toUpperCase().trim()

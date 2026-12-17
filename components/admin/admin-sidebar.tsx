@@ -20,7 +20,8 @@ import {
   Inbox,
   BadgePercent,
   Activity,
-  Sparkles
+  Sparkles,
+  BarChart3,
 } from "lucide-react"
 import { useState } from "react"
 
@@ -35,6 +36,7 @@ export default function AdminSidebar() {
     { name: "Testers", href: "/admin/testers", icon: Sparkles },
     { name: "Orders", href: "/admin/orders", icon: ShoppingCart },
     { name: "Coupons", href: "/admin/coupons", icon: Tag },
+    { name: "Coupon Report", href: "/admin/coupon-report", icon: BarChart3 },
     { name: "Deals", href: "/admin/deals", icon: BadgePercent },
     { name: "Blogs", href: "/admin/blogs", icon: FileText },
     { name: "Testimonials", href: "/admin/testimonials", icon: MessageSquare },
@@ -42,7 +44,7 @@ export default function AdminSidebar() {
     { name: "Messages", href: "/admin/messages", icon: Inbox },
     { name: "Subscribers", href: "/admin/subscribers", icon: Mail },
     { name: "Customers", href: "/admin/customers", icon: Users },
-    { name: "Customer Tracker", href: "/admin/customer-interactions", icon: Activity },
+    { name: "Customer Tracking", href: "/admin/customer-interactions", icon: Activity },
     { name: "Settings", href: "/admin/settings", icon: Settings },
   ]
 

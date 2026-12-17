@@ -1,344 +1,290 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { db } from "@/lib/firebase"
-import { collection, query, orderBy, getDocs, Timestamp } from "firebase/firestore"
-import { Users, TrendingUp, Mail, ShoppingCart, FileText, CheckCircle2, Clock, Search, Filter } from "lucide-react"
-import Link from "next/link"
-import { CustomerInteraction } from "@/lib/types"
+import { useEffect, useMemo, useState } from "react"
+import { auth } from "@/lib/firebase"
+import { Users, Search, Download, RefreshCw, ChevronDown, ChevronUp, Phone, Mail, MapPin, ShoppingBag, FileText, Eye, Trash2 } from "lucide-react"
+import { FORM_LABELS, STATUS_INFO, VisitorProfile, VisitorStatus, FormRecord } from "@/lib/visitor-profile"
+import { downloadCsv } from "@/lib/admin/order-filters"
 
-export default function CustomerInteractionsAdmin() {
-  const [interactions, setInteractions] = useState<(CustomerInteraction & { id: string })[]>([])
-  const [filteredInteractions, setFilteredInteractions] = useState<(CustomerInteraction & { id: string })[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [searchTerm, setSearchTerm] = useState("")
-  const [filterType, setFilterType] = useState<string>("all")
-  const [convertedOnly, setConvertedOnly] = useState(false)
+// One row per person. Visitors on different devices with the same email are merged into one row.
+type Person = {
+  key: string
+  ids: string[]
+  email?: string
+  name?: string
+  phone?: string
+  city?: string
+  status: VisitorStatus
+  firstSeen: number
+  lastSeen: number
+  visits: number
+  pageViews: number
+  device?: string
+  referrer?: string
+  refCode?: string
+  landingPage?: string
+  forms: { type: string; rec: FormRecord }[]
+  products: { name: string; views: number }[]
+  cart: { name: string; quantity: number }[]
+  orders: { orderId: string; total: number; at: number }[]
+  totalSpent: number
+  timeline: { at: number; type: string; label: string }[]
+}
 
-  // Load customer interactions from Firestore
-  useEffect(() => {
-    const loadInteractions = async () => {
-      setIsLoading(true)
-      try {
-        const interactionsRef = collection(db, "customerInteractions")
-        const q = query(interactionsRef, orderBy("lastActivityAt", "desc"))
-        const snapshot = await getDocs(q)
-        
-        console.log(`Loaded ${snapshot.docs.length} customer interactions`)
-        
-        const data = snapshot.docs.map(doc => {
-          const docData = doc.data()
-          return {
-            id: doc.id,
-            ...docData,
-          } as CustomerInteraction & { id: string }
-        })
-        
-        console.log("Customer interactions data:", data)
-        setInteractions(data)
-        setFilteredInteractions(data)
-      } catch (error) {
-        console.error("Error loading customer interactions:", error)
-        // If orderBy fails, try without ordering
-        try {
-          const interactionsRef = collection(db, "customerInteractions")
-          const snapshot = await getDocs(interactionsRef)
-          const data = snapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data(),
-          } as CustomerInteraction & { id: string }))
-          setInteractions(data)
-          setFilteredInteractions(data)
-        } catch (err) {
-          console.error("Error loading interactions (fallback):", err)
-        }
-      } finally {
-        setIsLoading(false)
-      }
-    }
+const fmt = (t?: number) => (t ? new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—")
+const ago = (t: number) => {
+  const m = Math.round((Date.now() - t) / 60000)
+  if (m < 1) return "just now"
+  if (m < 60) return `${m} min ago`
+  const h = Math.round(m / 60)
+  if (h < 24) return `${h} h ago`
+  return `${Math.round(h / 24)} d ago`
+}
 
-    loadInteractions()
-  }, [])
-
-  // Apply filters
-  useEffect(() => {
-    let filtered = interactions
-
-    // Filter by search term (email, name, or guestSessionId)
-    if (searchTerm) {
-      filtered = filtered.filter(interaction =>
-        (interaction.email && interaction.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        (interaction.name && interaction.name.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        (interaction.guestSessionId && interaction.guestSessionId.toLowerCase().includes(searchTerm.toLowerCase()))
-      )
-    }
-
-    // Filter by interaction type
-    if (filterType !== "all") {
-      filtered = filtered.filter(interaction =>
-        interaction.interactionType === filterType
-      )
-    }
-
-    // Filter by converted status
-    if (convertedOnly) {
-      filtered = filtered.filter(interaction => interaction.converted === true)
-    }
-
-    setFilteredInteractions(filtered)
-  }, [searchTerm, filterType, convertedOnly, interactions])
-
-  // Calculate statistics
-  const stats = {
-    total: interactions.length,
-    converted: interactions.filter(i => i.converted === true).length,
-    contactForms: interactions.filter(i => i.interactionType === "contact_form").length,
-    checkouts: interactions.filter(i => i.interactionType === "checkout").length,
-    signups: interactions.filter(i => i.interactionType === "sign_up").length,
-    cartAdds: interactions.filter(i => i.interactionType === "cart_add").length,
+function mergePeople(visitors: VisitorProfile[]): Person[] {
+  const groups = new Map<string, VisitorProfile[]>()
+  for (const v of visitors) {
+    const key = v.email || v.phone || v.id
+    groups.set(key, [...(groups.get(key) || []), v])
   }
+  return [...groups.entries()].map(([key, vs]) => {
+    vs.sort((a, b) => b.lastSeen - a.lastSeen)
+    const pick = <K extends keyof VisitorProfile>(k: K) => vs.find(v => v[k])?.[k]
+    const forms: Person["forms"] = []
+    const formMap = new Map<string, FormRecord>()
+    for (const v of vs) for (const [t, rec] of Object.entries(v.forms || {})) {
+      const cur = formMap.get(t)
+      if (!cur || rec!.updatedAt > cur.updatedAt) formMap.set(t, rec as FormRecord)
+    }
+    formMap.forEach((rec, type) => forms.push({ type, rec }))
+    forms.sort((a, b) => b.rec.updatedAt - a.rec.updatedAt)
+    const products = new Map<string, { name: string; views: number }>()
+    for (const v of vs) for (const p of Object.values(v.products || {})) {
+      const cur = products.get(p.name) || { name: p.name, views: 0 }
+      cur.views += p.views; products.set(p.name, cur)
+    }
+    const cart = vs.flatMap(v => Object.values(v.cart || {}).filter(c => c.inCart).map(c => ({ name: c.name, quantity: c.quantity })))
+    const orders = vs.flatMap(v => v.orders || []).sort((a, b) => b.at - a.at)
+    const statuses = vs.map(v => v.status || "browsing")
+    const status = statuses.sort((a, b) => STATUS_INFO[a].order - STATUS_INFO[b].order)[0]
+    return {
+      key, ids: vs.map(v => v.id),
+      email: pick("email") as string | undefined, name: pick("name") as string | undefined,
+      phone: pick("phone") as string | undefined, city: pick("city") as string | undefined,
+      status,
+      firstSeen: Math.min(...vs.map(v => v.firstSeen)), lastSeen: vs[0].lastSeen,
+      visits: vs.reduce((s, v) => s + (v.visits || 0), 0), pageViews: vs.reduce((s, v) => s + (v.pageViews || 0), 0),
+      device: vs.map(v => v.device).filter(Boolean).filter((d, i, a) => a.indexOf(d) === i).join(", ") || undefined,
+      referrer: pick("referrer") as string | undefined, refCode: pick("refCode") as string | undefined,
+      landingPage: pick("landingPage") as string | undefined,
+      forms, products: [...products.values()].sort((a, b) => b.views - a.views), cart, orders,
+      totalSpent: orders.reduce((s, o) => s + o.total, 0),
+      timeline: vs.flatMap(v => v.timeline || []).sort((a, b) => b.at - a.at).slice(0, 60),
+    }
+  }).sort((a, b) => b.lastSeen - a.lastSeen)
+}
 
-  const conversionRate = stats.total > 0 ? ((stats.converted / stats.total) * 100).toFixed(2) : "0"
+export default function CustomerTracking() {
+  const [visitors, setVisitors] = useState<VisitorProfile[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+  const [days, setDays] = useState(30)
+  const [search, setSearch] = useState("")
+  const [status, setStatus] = useState<"all" | "known" | VisitorStatus>("known")
+  const [formFilter, setFormFilter] = useState("all")
+  const [open, setOpen] = useState<string | null>(null)
 
-  const formatDate = (date: any) => {
-    if (!date) return "-"
+  const load = async () => {
+    setLoading(true); setError("")
     try {
-      const d = date instanceof Timestamp ? date.toDate() : new Date(date)
-      return d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-    } catch {
-      return "-"
+      const token = await auth.currentUser?.getIdToken()
+      if (!token) throw new Error("Please sign in again.")
+      const res = await fetch(`/api/admin/visitors?days=${days}`, { headers: { Authorization: `Bearer ${token}` } })
+      if (!res.ok) throw new Error(res.status === 401 ? "Not authorised." : "Could not load visitors.")
+      setVisitors((await res.json()).visitors || [])
+    } catch (e: any) {
+      setError(e.message)
     }
+    setLoading(false)
+  }
+  useEffect(() => { load() }, [days]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const people = useMemo(() => mergePeople(visitors), [visitors])
+
+  const filtered = people.filter(p => {
+    if (status === "known" && !(p.email || p.phone || p.name)) return false
+    if (status !== "all" && status !== "known" && p.status !== status) return false
+    if (formFilter !== "all" && !p.forms.some(f => f.type === formFilter)) return false
+    if (search) {
+      const q = search.toLowerCase()
+      const hay = [p.email, p.name, p.phone, p.city, p.refCode, ...p.forms.flatMap(f => Object.values(f.rec.fields))].join(" ").toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    return true
+  })
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: people.length, known: people.filter(p => p.email || p.phone || p.name).length }
+    for (const p of people) c[p.status] = (c[p.status] || 0) + 1
+    return c
+  }, [people])
+
+  const remove = async (p: Person) => {
+    if (!confirm(`Delete the tracking record for ${p.name || p.email || "this visitor"}? This cannot be undone.`)) return
+    const token = await auth.currentUser?.getIdToken()
+    for (const id of p.ids) await fetch(`/api/admin/visitors?id=${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } })
+    setVisitors(v => v.filter(x => !p.ids.includes(x.id)))
   }
 
-  const getInteractionTypeLabel = (type: string) => {
-    const labels: { [key: string]: string } = {
-      contact_form: "Contact Form",
-      checkout: "Checkout",
-      cart_add: "Cart Add",
-      cart_remove: "Cart Remove",
-      sign_up: "Sign Up",
-      sign_in: "Sign In",
-      product_view: "Product View",
-      page_view: "Page View",
-      tester_request_form: "Tester Request",
-      newsletter: "Newsletter",
-      sign_up_form: "Sign Up Form",
-    }
-    return labels[type] || type
-  }
+  const exportCsv = () => downloadCsv(`by12-customers-${new Date().toISOString().slice(0, 10)}.csv`, [
+    ["Name", "Email", "Phone", "City", "Status", "Forms", "Unsent form details", "Products viewed", "In cart", "Orders", "Total spent", "Visits", "Page views", "Came from", "Influencer code", "First seen", "Last seen"],
+    ...filtered.map(p => [
+      p.name || "", p.email || "", p.phone || "", p.city || "", STATUS_INFO[p.status].label,
+      p.forms.map(f => `${FORM_LABELS[f.type] || f.type} (${f.rec.status === "submitted" ? "sent" : "not sent"})`).join("; "),
+      p.forms.filter(f => f.rec.status === "draft").map(f => `${FORM_LABELS[f.type]}: ${Object.entries(f.rec.fields).map(([k, v]) => `${k}=${v}`).join(", ")}`).join(" | "),
+      p.products.map(x => x.name).join("; "), p.cart.map(c => `${c.name} x${c.quantity}`).join("; "),
+      p.orders.map(o => o.orderId).join("; "), p.totalSpent, p.visits, p.pageViews,
+      p.referrer || "", p.refCode || "", fmt(p.firstSeen), fmt(p.lastSeen),
+    ]),
+  ])
 
-  const getInteractionTypeBadgeColor = (type: string) => {
-    const colors: { [key: string]: string } = {
-      contact_form: "bg-blue-500/20 text-blue-400 border-blue-500/30",
-      checkout: "bg-purple-500/20 text-purple-400 border-purple-500/30",
-      cart_add: "bg-green-500/20 text-green-400 border-green-500/30",
-      cart_remove: "bg-red-500/20 text-red-400 border-red-500/30",
-      sign_up: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30",
-      sign_in: "bg-indigo-500/20 text-indigo-400 border-indigo-500/30",
-      product_view: "bg-amber-500/20 text-amber-400 border-amber-500/30",
-      page_view: "bg-slate-500/20 text-slate-300 border-slate-500/30",
-      tester_request_form: "bg-pink-500/20 text-pink-400 border-pink-500/30",
-      newsletter: "bg-teal-500/20 text-teal-400 border-teal-500/30",
-      sign_up_form: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30",
-    }
-    return colors[type] || "bg-slate-500/20 text-slate-400 border-slate-500/30"
-  }
+  const statusTabs: ("known" | "all" | VisitorStatus)[] = ["known", "abandoned_checkout", "draft_form", "lead", "customer", "cart", "all"]
 
   return (
-    <div className="space-y-6 p-8 bg-slate-900 min-h-screen">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-white mb-2">Customer Interactions</h1>
-        <p className="text-slate-400">Track and manage customer activities across your store</p>
-      </div>
+    <div className="min-h-screen">
+      <header className="bg-slate-800 border-b border-slate-700 px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2"><Users size={22} /> Customer Tracking</h1>
+          <p className="text-xs sm:text-sm text-gray-400 mt-1">One record per person: every form they filled (sent or not), products seen, cart and orders.</p>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={load} className="flex items-center gap-1 px-3 py-2 text-sm text-gray-200 bg-slate-700 hover:bg-slate-600 rounded-lg"><RefreshCw size={14} /> Refresh</button>
+          <button onClick={exportCsv} disabled={!filtered.length} className="flex items-center gap-1 px-3 py-2 text-sm text-white bg-purple-600 hover:bg-purple-500 disabled:opacity-40 rounded-lg"><Download size={14} /> Export CSV</button>
+        </div>
+      </header>
 
-        {/* Statistics Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
-          <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-lg p-4 border border-slate-700">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-slate-400 text-sm">Total Interactions</p>
-                <p className="text-2xl font-bold text-white">{stats.total}</p>
-              </div>
-              <Users className="w-8 h-8 text-blue-400/50" />
-            </div>
-          </div>
-
-          <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-lg p-4 border border-slate-700">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-slate-400 text-sm">Conversions</p>
-                <p className="text-2xl font-bold text-green-400">{stats.converted}</p>
-              </div>
-              <CheckCircle2 className="w-8 h-8 text-green-400/50" />
-            </div>
-          </div>
-
-          <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-lg p-4 border border-slate-700">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-slate-400 text-sm">Conversion Rate</p>
-                <p className="text-2xl font-bold text-purple-400">{conversionRate}%</p>
-              </div>
-              <TrendingUp className="w-8 h-8 text-purple-400/50" />
-            </div>
-          </div>
-
-          <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-lg p-4 border border-slate-700">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-slate-400 text-sm">Contact Forms</p>
-                <p className="text-2xl font-bold text-blue-400">{stats.contactForms}</p>
-              </div>
-              <Mail className="w-8 h-8 text-blue-400/50" />
-            </div>
-          </div>
-
-          <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-lg p-4 border border-slate-700">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-slate-400 text-sm">Checkouts</p>
-                <p className="text-2xl font-bold text-purple-400">{stats.checkouts}</p>
-              </div>
-              <ShoppingCart className="w-8 h-8 text-purple-400/50" />
-            </div>
-          </div>
-
-          <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-lg p-4 border border-slate-700">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-slate-400 text-sm">Sign Ups</p>
-                <p className="text-2xl font-bold text-cyan-400">{stats.signups}</p>
-              </div>
-              <FileText className="w-8 h-8 text-cyan-400/50" />
-            </div>
-          </div>
+      <main className="p-4 sm:p-6 space-y-4">
+        <div className="flex flex-wrap gap-2">
+          {statusTabs.map(s => (
+            <button key={s} onClick={() => setStatus(s)}
+              className={`px-3 py-1.5 rounded-full text-sm border ${status === s ? "bg-purple-600 border-purple-500 text-white" : "bg-slate-800 border-slate-700 text-gray-300 hover:bg-slate-700"}`}>
+              {s === "known" ? "Known people" : s === "all" ? "All visitors" : STATUS_INFO[s].label} <span className="opacity-70">({counts[s] || 0})</span>
+            </button>
+          ))}
         </div>
 
-        {/* Filters */}
-        <div className="bg-slate-800/50 rounded-lg p-4 border border-slate-700 space-y-4">
-          <div className="flex flex-col md:flex-row gap-4">
-            {/* Search */}
-            <div className="flex-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Search by email or name..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 bg-slate-700/50 border border-slate-600 rounded-lg text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-accent/50"
-                />
-              </div>
-            </div>
-
-            {/* Filter by type */}
-            <div className="flex-1">
-              <select
-                value={filterType}
-                onChange={(e) => setFilterType(e.target.value)}
-                className="w-full px-4 py-2 bg-slate-700/50 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-accent/50"
-              >
-                <option value="all">All Interaction Types</option>
-                <option value="page_view">Page Views</option>
-                <option value="product_view">Product Views</option>
-                <option value="contact_form">Contact Forms</option>
-                <option value="tester_request_form">Tester Requests</option>
-                <option value="newsletter">Newsletter</option>
-                <option value="checkout">Checkouts</option>
-                <option value="cart_add">Cart Additions</option>
-                <option value="cart_remove">Cart Removals</option>
-                <option value="sign_up">Sign Ups</option>
-                <option value="sign_in">Sign Ins</option>
-              </select>
-            </div>
-
-            {/* Converted filter */}
-            <label className="flex items-center gap-2 px-4 py-2 bg-slate-700/50 border border-slate-600 rounded-lg cursor-pointer hover:border-accent/50 transition">
-              <input
-                type="checkbox"
-                checked={convertedOnly}
-                onChange={(e) => setConvertedOnly(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-500 text-accent focus:ring-accent"
-              />
-              <span className="text-white text-sm">Converted Only</span>
-            </label>
+        <div className="bg-slate-800 rounded-lg p-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email, phone, city, message..."
+              className="w-full pl-9 pr-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-gray-400" />
           </div>
+          <select value={formFilter} onChange={e => setFormFilter(e.target.value)} className="px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white" aria-label="Form">
+            <option value="all">Any form</option>
+            {Object.entries(FORM_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <select value={days} onChange={e => setDays(Number(e.target.value))} className="px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white" aria-label="Period">
+            <option value={1}>Active today</option>
+            <option value={7}>Last 7 days</option>
+            <option value={30}>Last 30 days</option>
+            <option value={90}>Last 90 days</option>
+            <option value={365}>Last year</option>
+          </select>
         </div>
 
-        {/* Interactions Table */}
-        <div className="bg-slate-800/50 rounded-lg border border-slate-700 overflow-x-auto">
-          {isLoading ? (
-            <div className="p-8 text-center">
-              <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
-              <p className="text-slate-400 mt-4">Loading interactions...</p>
-            </div>
-          ) : filteredInteractions.length === 0 ? (
-            <div className="p-8 text-center">
-              <Clock className="w-12 h-12 text-slate-600 mx-auto mb-4" />
-              <p className="text-slate-400">No interactions found</p>
-            </div>
-          ) : (
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-slate-700 bg-slate-900/50">
-                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-300">Email</th>
-                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-300">Name</th>
-                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-300">Type</th>
-                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-300">Fields Filled</th>
-                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-300">Status</th>
-                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-300">Date</th>
-                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-300">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-700">
-                {filteredInteractions.map((interaction) => (
-                  <tr key={interaction.id} className="hover:bg-slate-700/50 transition">
-                    <td className="px-6 py-4 text-sm text-white">
-                      {interaction.email || <span className="text-slate-500 text-xs">{interaction.guestSessionId || "N/A"}</span>}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-slate-300">{interaction.name || (interaction.guestSessionId ? "Guest" : "-")}</td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium border ${getInteractionTypeBadgeColor(interaction.interactionType)}`}>
-                        {getInteractionTypeLabel(interaction.interactionType)}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-sm text-slate-300">
-                      {interaction.fieldsCount ? `${interaction.fieldsCount} fields` : "-"}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium border ${
-                        interaction.converted
-                          ? "bg-green-500/20 text-green-400 border-green-500/30"
-                          : "bg-yellow-500/20 text-yellow-400 border-yellow-500/30"
-                      }`}>
-                        {interaction.converted ? "Converted" : "Pending"}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-sm text-slate-400">
-                      {formatDate(interaction.lastActivityAt)}
-                    </td>
-                    <td className="px-6 py-4">
-                      <Link
-                        href={`/admin/customer-interactions/${interaction.id}`}
-                        className="text-accent hover:text-accent/80 font-medium text-sm"
-                      >
-                        View
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+        {error && <div className="bg-red-500/10 border border-red-500/30 text-red-300 rounded-lg p-4 text-sm">{error}</div>}
 
-        {/* Summary */}
-        <div className="bg-slate-800/50 rounded-lg p-4 border border-slate-700">
-          <p className="text-slate-400 text-sm">
-            Showing <span className="text-white font-semibold">{filteredInteractions.length}</span> of <span className="text-white font-semibold">{interactions.length}</span> interactions
-          </p>
-        </div>
+        {loading ? (
+          <div className="p-10 text-center"><div className="inline-block animate-spin rounded-full h-10 w-10 border-4 border-purple-500 border-t-transparent" /></div>
+        ) : filtered.length === 0 ? (
+          <div className="bg-slate-800 rounded-lg p-10 text-center text-gray-400">No visitors match these filters.</div>
+        ) : (
+          <div className="space-y-2">
+            {filtered.map(p => {
+              const isOpen = open === p.key
+              return (
+                <div key={p.key} className="bg-slate-800 rounded-lg border border-slate-700">
+                  <button onClick={() => setOpen(isOpen ? null : p.key)} className="w-full text-left p-4 flex flex-wrap items-center gap-3">
+                    <div className="flex-1 min-w-[200px]">
+                      <p className="text-white font-semibold">{p.name || p.email || p.phone || <span className="text-gray-400 font-normal">Anonymous visitor</span>}</p>
+                      <p className="text-xs text-gray-400 flex flex-wrap gap-x-3">
+                        {p.email && <span className="flex items-center gap-1"><Mail size={11} />{p.email}</span>}
+                        {p.phone && <span className="flex items-center gap-1"><Phone size={11} />{p.phone}</span>}
+                        {p.city && <span className="flex items-center gap-1"><MapPin size={11} />{p.city}</span>}
+                      </p>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-full text-xs border ${STATUS_INFO[p.status].color}`}>{STATUS_INFO[p.status].label}</span>
+                    <div className="flex flex-wrap gap-1">
+                      {p.forms.map(f => (
+                        <span key={f.type} className={`px-2 py-0.5 rounded text-xs ${f.rec.status === "submitted" ? "bg-blue-500/15 text-blue-300" : "bg-amber-500/15 text-amber-300"}`}>
+                          {FORM_LABELS[f.type] || f.type}{f.rec.status === "submitted" ? " ✓" : " · not sent"}
+                        </span>
+                      ))}
+                    </div>
+                    <span className="text-xs text-gray-400 w-24 text-right">{ago(p.lastSeen)}</span>
+                    {isOpen ? <ChevronUp size={18} className="text-gray-400" /> : <ChevronDown size={18} className="text-gray-400" />}
+                  </button>
+
+                  {isOpen && (
+                    <div className="border-t border-slate-700 p-4 grid grid-cols-1 lg:grid-cols-3 gap-4 text-sm">
+                      <div className="lg:col-span-2 space-y-3">
+                        {p.forms.length === 0 && <p className="text-gray-400">No forms filled.</p>}
+                        {p.forms.map(f => (
+                          <div key={f.type} className="bg-slate-900/50 rounded-lg p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                              <p className="text-white font-semibold flex items-center gap-2"><FileText size={14} />{FORM_LABELS[f.type] || f.type}</p>
+                              <p className="text-xs text-gray-400">
+                                {f.rec.status === "submitted" ? `Sent ${fmt(f.rec.submittedAt)}${(f.rec.submissions || 0) > 1 ? ` (${f.rec.submissions} times)` : ""}` : `Not sent · last typed ${fmt(f.rec.updatedAt)}`}
+                              </p>
+                            </div>
+                            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+                              {Object.entries(f.rec.fields).map(([k, v]) => (
+                                <div key={k} className={k === "message" ? "sm:col-span-2" : ""}>
+                                  <dt className="text-xs text-gray-500">{k}</dt>
+                                  <dd className="text-gray-200 break-words whitespace-pre-wrap">{v}</dd>
+                                </div>
+                              ))}
+                            </dl>
+                          </div>
+                        ))}
+                        {(p.orders.length > 0 || p.cart.length > 0 || p.products.length > 0) && (
+                          <div className="bg-slate-900/50 rounded-lg p-3 space-y-2">
+                            {p.orders.length > 0 && <p className="text-gray-200"><ShoppingBag size={14} className="inline mr-1" />Orders: {p.orders.map(o => `${o.orderId} (Rs. ${o.total})`).join(", ")} · total Rs. {p.totalSpent.toLocaleString()}</p>}
+                            {p.cart.length > 0 && <p className="text-gray-200">In cart now: {p.cart.map(c => `${c.name} ×${c.quantity}`).join(", ")}</p>}
+                            {p.products.length > 0 && <p className="text-gray-300"><Eye size={14} className="inline mr-1" />Viewed: {p.products.map(x => `${x.name}${x.views > 1 ? ` (${x.views}×)` : ""}`).join(", ")}</p>}
+                          </div>
+                        )}
+                      </div>
+                      <div className="space-y-3">
+                        <div className="bg-slate-900/50 rounded-lg p-3 text-xs text-gray-300 space-y-1">
+                          <p>First seen: {fmt(p.firstSeen)}</p>
+                          <p>Last seen: {fmt(p.lastSeen)}</p>
+                          <p>Visits: {p.visits} · Pages viewed: {p.pageViews}</p>
+                          {p.device && <p>Device: {p.device}</p>}
+                          {p.landingPage && <p>First page: {p.landingPage}</p>}
+                          {p.referrer && <p className="break-all">Came from: {p.referrer}</p>}
+                          {p.refCode && <p>Influencer code: <span className="text-amber-300">{p.refCode}</span></p>}
+                          {p.ids.length > 1 && <p>{p.ids.length} devices/browsers merged</p>}
+                        </div>
+                        <div className="bg-slate-900/50 rounded-lg p-3">
+                          <p className="text-white font-semibold mb-2 text-xs uppercase tracking-wider">Activity</p>
+                          <ul className="space-y-1 max-h-64 overflow-y-auto text-xs">
+                            {p.timeline.map((t, i) => (
+                              <li key={i} className="flex gap-2"><span className="text-gray-500 shrink-0 w-28">{fmt(t.at)}</span><span className="text-gray-200">{t.label}</span></li>
+                            ))}
+                          </ul>
+                        </div>
+                        <button onClick={() => remove(p)} className="flex items-center gap-1 text-xs text-red-400 hover:text-red-300"><Trash2 size={12} /> Delete this record</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+        <p className="text-xs text-gray-500">Showing {filtered.length} of {people.length} people. Tracking in this format started on {new Date(2026, 11, 17).toLocaleDateString()}; older activity is not shown here.</p>
+      </main>
     </div>
   )
 }

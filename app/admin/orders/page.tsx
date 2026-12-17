@@ -1,7 +1,8 @@
 "use client"
 
-import { useState } from "react"
-import { Search, Eye, CheckCircle, XCircle, Clock, Package, AlertCircle, X } from "lucide-react"
+import { useState, useMemo, useEffect } from "react"
+import { Search, Eye, CheckCircle, XCircle, Clock, Package, AlertCircle, X, Tag, Download } from "lucide-react"
+import { DATE_PRESETS, DatePreset, orderDate, orderCoupon, dateRange, inRange, downloadCsv, attributedCode } from "@/lib/admin/order-filters"
 import { useOrders } from "@/lib/hooks/use-orders"
 import OrderDetailsModal from "@/components/admin/order-details-modal"
 
@@ -10,20 +11,65 @@ export default function AdminOrders() {
   const [statusFilter, setStatusFilter] = useState("All Status")
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [couponFilter, setCouponFilter] = useState("all")
+  const [datePreset, setDatePreset] = useState<DatePreset>("all")
+  const [dateFrom, setDateFrom] = useState("")
+  const [dateTo, setDateTo] = useState("")
   const { orders, loading, getOrderStats, updateOrderStatus } = useOrders()
+
+  // Allow deep links from the coupon report: /admin/orders?coupon=ALI10
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get("coupon")
+    if (c) setCouponFilter(c.toUpperCase())
+  }, [])
 
   const orderStats = getOrderStats()
 
+  const couponCodes = useMemo(
+    () => Array.from(new Set(orders.map(attributedCode).filter(Boolean) as string[])).sort(),
+    [orders]
+  )
+
   // Filter orders
+  const range = dateRange(datePreset, dateFrom, dateTo)
+  const q = searchQuery.toLowerCase()
   const filteredOrders = orders.filter((order) => {
-    const matchesSearch = 
-      order.orderId?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.customerName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.customerEmail?.toLowerCase().includes(searchQuery.toLowerCase())
+    const code = attributedCode(order)
+    const matchesSearch =
+      order.orderId?.toLowerCase().includes(q) ||
+      order.customerName?.toLowerCase().includes(q) ||
+      order.customerEmail?.toLowerCase().includes(q) ||
+      (code || "").toLowerCase().includes(q)
     const matchesStatus = statusFilter === "All Status" || order.status === statusFilter
-    
-    return matchesSearch && matchesStatus
+    const matchesCoupon =
+      couponFilter === "all" ||
+      (couponFilter === "with" && !!code) ||
+      (couponFilter === "none" && !code) ||
+      code === couponFilter
+    return matchesSearch && matchesStatus && matchesCoupon && inRange(orderDate(order), range)
   })
+
+  const filteredActive = filteredOrders.filter(o => o.status !== "Cancelled")
+  const filteredRevenue = filteredActive.reduce((s, o) => s + (o.total || 0), 0)
+  const filteredDiscount = filteredActive.reduce((s, o) => s + (o.discount || 0), 0)
+  const filteredWithCoupon = filteredOrders.filter(o => orderCoupon(o)).length
+  const filtersOn = couponFilter !== "all" || datePreset !== "all" || statusFilter !== "All Status" || !!searchQuery
+
+  const resetFilters = () => {
+    setSearchQuery(""); setStatusFilter("All Status"); setCouponFilter("all"); setDatePreset("all"); setDateFrom(""); setDateTo("")
+  }
+
+  const exportCsv = () => {
+    downloadCsv(`by12-orders-${new Date().toISOString().slice(0, 10)}.csv`, [
+      ["Order ID", "Date", "Customer", "Email", "Phone", "City", "Items", "Subtotal", "Discount", "Shipping", "Total", "Coupon", "Referral link code", "Status", "Payment"],
+      ...filteredOrders.map(o => [
+        o.orderId, orderDate(o)?.toLocaleString() || "", o.customerName, o.customerEmail, o.customerPhone || "",
+        o.shippingAddress?.city || "", o.items?.reduce((n: number, i: any) => n + (i.quantity || 1), 0) || 0,
+        o.subtotal || 0, o.discount || 0, o.shipping || 0, o.total || 0,
+        orderCoupon(o) || "", o.referralCode || "", o.status, o.paymentMethod || "",
+      ]),
+    ])
+  }
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -139,6 +185,55 @@ export default function AdminOrders() {
               <option>Completed</option>
               <option>Cancelled</option>
             </select>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <select
+                value={couponFilter}
+                onChange={(e) => setCouponFilter(e.target.value)}
+                className="px-4 py-2 text-sm sm:text-base bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                aria-label="Filter by coupon"
+              >
+                <option value="all">All orders (any coupon)</option>
+                <option value="with">Only coupon / influencer orders</option>
+                <option value="none">Only orders without a code</option>
+                {couponCodes.map(c => <option key={c} value={c}>Code: {c}</option>)}
+              </select>
+              <select
+                value={datePreset}
+                onChange={(e) => setDatePreset(e.target.value as DatePreset)}
+                className="px-4 py-2 text-sm sm:text-base bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                aria-label="Filter by date"
+              >
+                {DATE_PRESETS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+              </select>
+            </div>
+            {datePreset === "custom" && (
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-xs text-gray-400">From
+                  <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="mt-1 w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white [color-scheme:dark]" />
+                </label>
+                <label className="text-xs text-gray-400">To
+                  <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="mt-1 w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white [color-scheme:dark]" />
+                </label>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <p className="text-xs sm:text-sm text-gray-300">
+                <span className="text-white font-semibold">{filteredOrders.length}</span> orders
+                {' • '}<span className="text-white font-semibold">{filteredWithCoupon}</span> with coupon
+                {' • '}Rs. <span className="text-white font-semibold">{filteredRevenue.toLocaleString()}</span> revenue (excl. cancelled)
+                {' • '}Rs. <span className="text-white font-semibold">{filteredDiscount.toLocaleString()}</span> discount given
+              </p>
+              <div className="flex gap-2">
+                {filtersOn && (
+                  <button onClick={resetFilters} className="flex items-center gap-1 px-3 py-2 text-sm text-gray-300 bg-slate-700 hover:bg-slate-600 rounded-lg">
+                    <X size={14} /> Clear filters
+                  </button>
+                )}
+                <button onClick={exportCsv} disabled={!filteredOrders.length} className="flex items-center gap-1 px-3 py-2 text-sm text-white bg-purple-600 hover:bg-purple-500 disabled:opacity-40 rounded-lg">
+                  <Download size={14} /> Export CSV
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -170,6 +265,11 @@ export default function AdminOrders() {
                   <div className="space-y-2 mb-3 pb-3 border-b border-slate-700">
                     <p className="text-white text-sm font-medium">{order.customerName}</p>
                     <p className="text-xs text-gray-400">{order.customerEmail}</p>
+                    {orderCoupon(order) && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded bg-amber-500/20 text-amber-300">
+                        <Tag size={12} /> {orderCoupon(order)}{order.discount ? ` · -Rs. ${order.discount}` : ""}
+                      </span>
+                    )}
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-gray-400">{order.items?.length || 0} items</span>
                       <span className="text-white font-semibold">Rs. {order.total?.toFixed(2)}</span>
@@ -198,6 +298,7 @@ export default function AdminOrders() {
                       <th className="px-6 py-3 text-left text-xs font-semibold text-gray-300 uppercase tracking-wider">Date</th>
                       <th className="px-6 py-3 text-left text-xs font-semibold text-gray-300 uppercase tracking-wider">Items</th>
                       <th className="px-6 py-3 text-left text-xs font-semibold text-gray-300 uppercase tracking-wider">Total</th>
+                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-300 uppercase tracking-wider">Coupon</th>
                       <th className="px-6 py-3 text-left text-xs font-semibold text-gray-300 uppercase tracking-wider">Status</th>
                       <th className="px-6 py-3 text-left text-xs font-semibold text-gray-300 uppercase tracking-wider">Actions</th>
                     </tr>
@@ -222,6 +323,20 @@ export default function AdminOrders() {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <p className="text-white font-semibold">Rs. {order.total?.toFixed(2) || "0.00"}</p>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          {orderCoupon(order) ? (
+                            <button onClick={() => setCouponFilter(orderCoupon(order)!)} title="Show all orders with this coupon"
+                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded bg-amber-500/20 text-amber-300 hover:bg-amber-500/30">
+                              <Tag size={12} /> {orderCoupon(order)}
+                            </button>
+                          ) : order.referralCode ? (
+                            <button onClick={() => setCouponFilter(String(order.referralCode).toUpperCase())} title="Came from this influencer link (no discount)"
+                              className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded bg-slate-600/40 text-gray-300 hover:bg-slate-600/60">
+                              via {String(order.referralCode).toUpperCase()}
+                            </button>
+                          ) : <span className="text-gray-500 text-sm">—</span>}
+                          {!!order.discount && <p className="text-xs text-gray-400 mt-1">-Rs. {order.discount}</p>}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <span className={`px-2 py-1 text-xs font-semibold rounded ${getStatusColor(order.status)}`}>
