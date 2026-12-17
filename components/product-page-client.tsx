@@ -14,10 +14,11 @@ import ProductBuyingGuide from "@/components/product-buying-guide"
 import PageBreadcrumb from "@/components/page-breadcrumb"
 import { CatalogProductSchema, BreadcrumbSchema } from "@/components/seo-schemas"
 import Toast from "@/components/toast"
+import SizeShowcase from "@/components/size-showcase"
 import { FadeInSection, FadeInStagger, FadeInItem } from "@/components/animated-section"
 import type { PerfumeScrollStoryProps } from "@/components/perfume-scroll-story"
 import { resolveProductModel } from "@/lib/product-model"
-import { Star, ShoppingCart, Heart, Share2, Package, Truck, Shield, User } from "lucide-react"
+import { Star, ShoppingCart, Heart, Share2, Package, Truck, Shield, User, ChevronLeft, ChevronRight } from "lucide-react"
 import { doc, getDoc, collection, query, where, onSnapshot, limit } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useProductReviews } from "@/lib/hooks/use-product-reviews"
@@ -49,6 +50,9 @@ export default function ProductPageClient({ initialProduct, initialSize, initial
   const [lightboxImage, setLightboxImage] = useState<string | null>(null)
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
   const lastAnalyticsView = useRef("")
+  const shownImageRef = useRef<string | null>(null)
+  const [revealBase, setRevealBase] = useState<string | null>(null)
+  const [revealKey, setRevealKey] = useState(0)
 
   useEffect(() => {
     if (!product) return
@@ -249,11 +253,15 @@ export default function ProductPageClient({ initialProduct, initialSize, initial
   const handleSizeChange = (size: number) => {
     const variant = product?.sizeVariants?.find(v => v.size === size)
     if (variant) {
+      if (size !== selectedSize) {
+        // Keep the old bottle underneath while the new size reveals in a circle
+        setRevealBase(shownImageRef.current)
+        setRevealKey((k) => k + 1)
+      }
       setSelectedSize(size)
       const url = new URL(window.location.href)
       url.searchParams.set("size", String(size))
       window.history.replaceState(window.history.state, "", url)
-      setSelectedImageIndex(0)
       setSelectedPrice(
         variant.onSale
           ? calculateSalePrice(variant.price, variant.saleType, variant.saleValue)
@@ -331,10 +339,30 @@ export default function ProductPageClient({ initialProduct, initialSize, initial
               {(() => {
                 // Keep gallery variant-specific; fallback only for older products without variant galleries
                 const baseImages = selectedVariantImages
-                const allImages = selectedVariantSaleImage
+                const plainImages = selectedVariantSaleImage
                   ? [selectedVariantSaleImage, ...baseImages.filter((img) => img !== selectedVariantSaleImage)]
                   : baseImages
+                const sizePills = product.isTester === true
+                  ? []
+                  : [...(product.sizeVariants ?? [])].sort((a, b) => b.size - a.size)
+                const cleanImgs = (imgs?: string[]) => (imgs ?? []).filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+                // Same photo slot for every size: slide 2 shows each size's 2nd photo, and so on
+                const slot = selectedImageIndex
+                const showcaseItems = sizePills
+                  .map((v) => {
+                    const imgs = cleanImgs(v.images)
+                    return { size: v.size, image: imgs[slot] || imgs[0] || productImages[0] || "", disabled: v.stock <= 0 }
+                  })
+                  .filter((v) => v.image)
+                const useShowcase = showcaseItems.length === 2 && !selectedVariantSaleImage
+                // Slide 0 is the two-bottle scene; the rest are this size's other photos
+                const allImages = useShowcase ? baseImages : plainImages
                 const currentImage = allImages[selectedImageIndex] || allImages[0] || null
+                shownImageRef.current = currentImage
+                const go = (dir: number) => {
+                  if (allImages.length < 2) return
+                  setSelectedImageIndex((i) => (i + dir + allImages.length) % allImages.length)
+                }
 
                 return (
                   <>
@@ -352,20 +380,111 @@ export default function ProductPageClient({ initialProduct, initialSize, initial
                         </div>
                       )}
 
-                      {currentImage ? (
+                      {!useShowcase && revealBase && revealBase !== currentImage && (
                         <Image
-                          src={currentImage}
-                          alt={product.altText || product.name}
+                          src={revealBase}
+                          alt=""
+                          aria-hidden
                           fill
-                          priority
                           sizes="(max-width: 768px) 100vw, 50vw"
-                          className="object-cover transition-transform duration-500 hover:scale-105"
+                          className="object-cover"
                         />
+                      )}
+                      {useShowcase ? (
+                        <SizeShowcase items={showcaseItems} selected={selectedSize} turns={revealKey} alt={product.name} />
+                      ) : currentImage ? (
+                        <div
+                          key={revealKey}
+                          className={`absolute inset-0 ${revealKey > 0 && !useShowcase ? "by12-size-reveal" : ""}`}
+                          onAnimationEnd={() => setRevealBase(null)}
+                        >
+                          <Image
+                            src={currentImage}
+                            alt={product.altText || product.name}
+                            fill
+                            priority
+                            sizes="(max-width: 768px) 100vw, 50vw"
+                            className="object-cover transition-transform duration-500 hover:scale-105"
+                          />
+                        </div>
                       ) : (
                         <div className="w-full h-full flex items-center justify-center bg-slate-700/50 text-slate-400 text-center p-4 rounded">
                           {product.altText || product.name}
                         </div>
                       )}
+
+                      {/* Prev / next arrows */}
+                      {allImages.length > 1 && (
+                        <>
+                          <button
+                            type="button"
+                            aria-label="Previous image"
+                            onClick={(e) => { e.stopPropagation(); go(-1) }}
+                            className="absolute left-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-slate-900/45 hover:bg-slate-900/70 backdrop-blur-sm text-white flex items-center justify-center transition"
+                          >
+                            <ChevronLeft size={22} />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Next image"
+                            onClick={(e) => { e.stopPropagation(); go(1) }}
+                            className="absolute right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-slate-900/45 hover:bg-slate-900/70 backdrop-blur-sm text-white flex items-center justify-center transition"
+                          >
+                            <ChevronRight size={22} />
+                          </button>
+                        </>
+                      )}
+
+                      {/* Size pills + dots on the image */}
+                      <div className="absolute bottom-4 left-0 right-0 z-20 flex flex-col items-center gap-3 pointer-events-none">
+                        {sizePills.length > 1 && (
+                          <div className="flex gap-3 pointer-events-auto">
+                            {sizePills.map((v) => {
+                              const active = selectedSize === v.size
+                              const out = v.stock <= 0
+                              return (
+                                <button
+                                  key={v.size}
+                                  type="button"
+                                  disabled={out}
+                                  aria-pressed={active}
+                                  onClick={(e) => { e.stopPropagation(); if (!out) handleSizeChange(v.size) }}
+                                  className={`min-w-[96px] px-6 py-2 rounded-full text-lg font-bold border-2 shadow-lg transition-all duration-300 ${
+                                    active
+                                      ? "bg-slate-900 text-white border-accent scale-105"
+                                      : out
+                                        ? "bg-white/60 text-slate-400 border-white/60 cursor-not-allowed line-through"
+                                        : "bg-white/90 text-slate-900 border-white hover:border-accent hover:scale-105"
+                                  }`}
+                                >
+                                  {v.size} ml
+                                </button>
+                              )
+                            })}
+                          </div>
+                        )}
+                        {allImages.length > 1 && (
+                          <div className="flex gap-2 pointer-events-auto">
+                            {allImages.map((_, idx) => (
+                              <button
+                                key={idx}
+                                type="button"
+                                aria-label={`Image ${idx + 1}`}
+                                onClick={(e) => { e.stopPropagation(); setSelectedImageIndex(idx) }}
+                                className={`h-2.5 rounded-full transition-all ${idx === selectedImageIndex ? "w-2.5 bg-accent" : "w-2.5 bg-slate-400/60 hover:bg-slate-400"}`}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <style>{`
+                        .by12-size-reveal { animation: by12CircleReveal 0.8s cubic-bezier(0.65, 0, 0.35, 1) both; }
+                        @keyframes by12CircleReveal {
+                          from { clip-path: circle(0% at 50% 50%); }
+                          to { clip-path: circle(75% at 50% 50%); }
+                        }
+                        @media (prefers-reduced-motion: reduce) { .by12-size-reveal { animation-duration: 1ms; } }
+                      `}</style>
                     </div>
 
                     {/* Thumbnail Strip */}

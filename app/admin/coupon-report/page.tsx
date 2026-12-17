@@ -37,18 +37,21 @@ export default function CouponReport() {
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
   const [copied, setCopied] = useState<string | null>(null)
+  const [codeFilter, setCodeFilter] = useState("all")
+  const allCodes = useMemo(() => Array.from(new Set([...coupons.map(c => c.code.toUpperCase()), ...(orders.map(attributedCode).filter(Boolean) as string[])])).sort(), [coupons, orders])
   const [sortBy, setSortBy] = useState<"orders" | "revenue" | "last" | "commission" | "clicks">("orders")
 
   const range = dateRange(datePreset, dateFrom, dateTo)
 
   const { rows, totals, daily } = useMemo(() => {
     const map = new Map<string, Row & { emails: Set<string> }>()
+    const one = codeFilter !== "all" ? codeFilter : null
     const inPeriod = orders.filter(o => inRange(orderDate(o), range))
     const byCode = new Map(coupons.map(c => [c.code.toUpperCase(), c]))
     const empty = (code: string) => ({ code, orders: 0, completed: 0, pending: 0, cancelled: 0, revenue: 0, discount: 0, customers: 0, first: null, last: null, clicks: 0, commissionEarned: 0, commissionPending: 0, emails: new Set<string>() })
     for (const o of inPeriod) {
       const code = attributedCode(o)
-      if (!code) continue
+      if (!code || (one && code !== one)) continue
       const d = orderDate(o)
       const r = map.get(code) || empty(code)
       const c = byCode.get(code)
@@ -68,6 +71,7 @@ export default function CouponReport() {
     // Show every coupon, even with 0 orders in this period
     for (const c of coupons) {
       const code = c.code.toUpperCase()
+      if (one && code !== one) continue
       if (!map.has(code)) map.set(code, empty(code))
       const r = map.get(code)!
       r.usedCount = c.usedCount
@@ -79,7 +83,7 @@ export default function CouponReport() {
     }
     const rows: Row[] = [...map.values()].map(({ emails, ...r }) => ({ ...r, customers: emails.size }))
     const allOrders = inPeriod.length
-    const withCoupon = inPeriod.filter(o => attributedCode(o)).length
+    const withCoupon = inPeriod.filter(o => { const c = attributedCode(o); return c && (!one || c === one) }).length
     const totals = {
       allOrders,
       withCoupon,
@@ -94,7 +98,7 @@ export default function CouponReport() {
     const dayMap = new Map<string, Map<string, number>>()
     for (const o of inPeriod) {
       const code = attributedCode(o); const d = orderDate(o)
-      if (!code || !d) continue
+      if (!code || !d || (one && code !== one)) continue
       const key = d.toISOString().slice(0, 10)
       const m = dayMap.get(key) || new Map<string, number>()
       m.set(code, (m.get(code) || 0) + 1)
@@ -102,7 +106,7 @@ export default function CouponReport() {
     }
     const daily = [...dayMap.entries()].sort((a, b) => b[0].localeCompare(a[0]))
     return { rows, totals, daily }
-  }, [orders, coupons, datePreset, dateFrom, dateTo]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [orders, coupons, datePreset, dateFrom, dateTo, codeFilter]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const sorted = [...rows].sort((a, b) =>
     sortBy === "revenue" ? b.revenue - a.revenue :
@@ -158,6 +162,16 @@ export default function CouponReport() {
 
       <main className="p-4 sm:p-6 space-y-6">
         <div className="bg-slate-800 rounded-lg p-4 flex flex-wrap items-end gap-3">
+          <label className="text-xs text-gray-400">Coupon / influencer
+            <select value={codeFilter} onChange={(e) => setCodeFilter(e.target.value)}
+              className="mt-1 block px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white">
+              <option value="all">All codes</option>
+              {allCodes.map(c => {
+                const cp = coupons.find(x => x.code.toUpperCase() === c)
+                return <option key={c} value={c}>{c}{cp?.influencerName ? ` — ${cp.influencerName}` : ""}</option>
+              })}
+            </select>
+          </label>
           <label className="text-xs text-gray-400">Period
             <select value={datePreset} onChange={(e) => setDatePreset(e.target.value as DatePreset)}
               className="mt-1 block px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white">
