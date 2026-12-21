@@ -1,26 +1,12 @@
 import type { Metadata } from "next"
+import { pageMetadata } from "@/lib/seo"
 
-export const metadata: Metadata = {
-  title: "Best Perfume Deals | BY12 Exclusive Offers",
-  description:
-    "Shop limited-time BY12 perfume deals with premium savings on top fragrances for men, women, and unisex collections.",
-  keywords: "perfume deals, fragrance offers, discounted perfumes, BY12 sale, luxury perfume Pakistan",
-  alternates: {
-    canonical: "https://www.bilalyousaf12.store/deals",
-  },
-  openGraph: {
-    title: "Best Perfume Deals | BY12 Exclusive Offers",
-    description: "Discover limited-time perfume deals and save on premium BY12 fragrances.",
-    type: "website",
-    url: "https://www.bilalyousaf12.store/deals",
-    images: ["/opengraph-image"],
-  },
-}
+export const metadata: Metadata = pageMetadata({
+  title: "Perfume Deals & Bundles | BY12 – Bilal Yousaf 12",
+  description: "Current BY12 perfume deals and bundles in Pakistan, with Cash on Delivery from the official Bilal Yousaf 12 store.",
+  path: "/deals",
+})
 
-export default function DealsLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default function DealsLayout({ children }: { children: React.ReactNode }) {
   return children
 }

@@ -202,7 +202,7 @@ export default function Navbar() {
           <Link href="/" className="flex items-center gap-2 opacity-100 hover:opacity-80 transition-opacity duration-300">
             <Image
               src="/logo.png"
-              alt="BY12"
+              alt="BY12 – Bilal Yousaf 12 logo"
               width={80}
               height={80}
               priority

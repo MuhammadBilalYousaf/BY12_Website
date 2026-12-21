@@ -14,7 +14,7 @@ import GoogleAnalytics from "@/components/google-analytics"
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.bilalyousaf12.store"),
   title: {
-    default: "BY12 Perfumes | Inspired Fragrances in Pakistan",
+    default: "BY12 – Bilal Yousaf 12 | Official Website",
     template: "%s"
   },
   description: "Explore BY12 inspired perfumes for men and women in Pakistan. Compare scent profiles, sizes and prices, with Cash on Delivery across Pakistan.",
@@ -22,9 +22,10 @@ export const metadata: Metadata = {
     icon: "/tab_icon.png",
 
   },
-  authors: [{ name: "BY12 Perfumes" }],
-  creator: "BY12 Perfumes",
-  publisher: "BY12 Perfumes",
+  applicationName: "BY12",
+  authors: [{ name: "Bilal Yousaf" }],
+  creator: "Bilal Yousaf",
+  publisher: "BY12",
   formatDetection: {
     email: false,
     address: false,
@@ -34,19 +35,19 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: "https://www.bilalyousaf12.store",
-    siteName: "BY12 Perfumes",
-    title: "BY12 Perfumes | Inspired Fragrances in Pakistan",
+    siteName: "BY12",
+    title: "BY12 – Bilal Yousaf 12 | Official Website",
     description: "Explore BY12 inspired perfumes for men and women in Pakistan. Compare scent profiles, bottle sizes and current prices.",
     images: [
       {
         url: "/opengraph-image",
-        alt: "BY12 Perfumes Collection",
+        alt: "BY12 – Bilal Yousaf 12 perfumes",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "BY12 Perfumes | Inspired Fragrances in Pakistan",
+    title: "BY12 – Bilal Yousaf 12 | Official Website",
     description: "Explore BY12 inspired perfumes in Pakistan, with current bottle sizes, prices and available samples.",
     images: ["/opengraph-image"],
   },

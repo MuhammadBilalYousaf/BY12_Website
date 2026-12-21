@@ -1,19 +1,11 @@
 import type { Metadata } from "next"
+import { pageMetadata } from "@/lib/seo"
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Buy Perfumes Online in Pakistan | BY12",
-  description: "Shop BY12 inspired perfumes for men and women in Pakistan. Compare available bottle sizes, current prices and perfume samples.",
-  alternates: {
-    canonical: "https://www.bilalyousaf12.store/shop",
-  },
-  openGraph: {
-    title: "Buy Perfumes Online in Pakistan | BY12",
-    description: "Shop BY12 inspired perfumes for men and women in Pakistan. Compare sizes, prices and availability.",
-    type: "website",
-    url: "https://www.bilalyousaf12.store/shop",
-    images: ["/opengraph-image"],
-  },
-}
+  description: "Shop BY12 inspired perfumes for men and women in Pakistan. Compare bottle sizes, prices and samples.",
+  path: "/shop",
+})
 
 export default function ShopLayout({
   children,

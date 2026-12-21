@@ -61,7 +61,7 @@ export default function AboutPage() {
                   something meaningful.
                 </p>
                 <p className="text-slate-300 leading-relaxed">
-                  My name is Bilal Yousaf, founder of BY12 Perfumes. My journey began as a Software Engineering
+                  My name is Bilal Yousaf, founder of BY12 Perfumes. The brand carries my name, Bilal Yousaf 12, which is why you may also know us by that name. My journey began as a Software Engineering
                   student at COMSATS University Islamabad, where I explored technology, digital marketing, and online
                   business. During those years, one idea kept growing: build a brand that delivers real value and leaves
                   a lasting impact.
@@ -80,7 +80,7 @@ export default function AboutPage() {
               <div className="w-full h-full flex items-center justify-center relative">
                 <Image 
                   src="/all_png.png" 
-                  alt="Luxury Perfume Collection" 
+                  alt="BY12 perfume collection by Bilal Yousaf" 
                   fill
                   className="object-cover opacity-80"
                   onError={() => {

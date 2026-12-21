@@ -1,6 +1,6 @@
 import type { Product } from "@/lib/types"
 import { productStructuredData } from "@/lib/product-schema"
-import { jsonLd } from "@/lib/seo"
+import { jsonLd, BRAND_ALT_NAMES, SOCIAL_LINKS } from "@/lib/seo"
 
 export function CatalogProductSchema({ product, rating, reviewCount }: { product: Product; rating?: number; reviewCount?: number }) {
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(productStructuredData(product, rating, reviewCount)) }} />
@@ -27,7 +27,7 @@ export interface OrganizationSchemaProps {
 }
 
 export function OrganizationSchema({
-  name = "BY12 Perfumes",
+  name = "BY12",
   url = "https://www.bilalyousaf12.store",
   logo = "https://www.bilalyousaf12.store/logo.png",
   description = "Shop BY12 inspired perfumes for men and women in Pakistan. Compare fragrances, bottle sizes and testers.",
@@ -39,18 +39,23 @@ export function OrganizationSchema({
     state: "Punjab",
     country: "Pakistan"
   },
-  socialLinks = [
-    "https://web.facebook.com/profile.php?id=61586869565572",
-    "https://www.instagram.com/bilalyousaf12.pk/"
-  ]
+  socialLinks = SOCIAL_LINKS
 }: OrganizationSchemaProps) {
   const schema = {
     "@context": "https://schema.org",
     "@type": "Organization",
     "@id": `${url}/#organization`,
     name,
+    alternateName: BRAND_ALT_NAMES,
     url,
-    logo,
+    logo: { "@type": "ImageObject", url: logo },
+    image: logo,
+    founder: {
+      "@type": "Person",
+      name: "Bilal Yousaf",
+      alternateName: ["Bilal Yousaf 12", "Bilal Yusuf", "Bilal Yusuf 12"],
+      sameAs: socialLinks,
+    },
     description,
     email,
     telephone: phone,
@@ -86,15 +91,18 @@ export interface WebsiteSchemaProps {
 }
 
 export function WebsiteSchema({
-  name = "BY12 Perfumes",
+  name = "BY12",
   url = "https://www.bilalyousaf12.store",
   description = "Shop BY12 inspired perfumes for men and women in Pakistan. Compare fragrances, bottle sizes and testers."
 }: WebsiteSchemaProps) {
   const schema = {
     "@context": "https://schema.org",
     "@type": "WebSite",
+    "@id": `${url}/#website`,
     name,
+    alternateName: BRAND_ALT_NAMES,
     url,
+    publisher: { "@id": `${url}/#organization` },
     description,
     potentialAction: {
       "@type": "SearchAction",

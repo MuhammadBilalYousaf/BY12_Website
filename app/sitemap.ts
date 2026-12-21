@@ -2,13 +2,14 @@ import type { MetadataRoute } from "next"
 import { getProducts, getPublishedBlogs, getActiveDeals } from "@/lib/catalog"
 import { absoluteUrl, categoryPath, dealPath, isoDate, CATEGORIES } from "@/lib/seo"
 import { GUIDES } from "@/lib/buying-guide"
+import { CITIES } from "@/lib/cities"
 
 export const dynamic = "force-dynamic"
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Backend failures must not silently publish an incomplete sitemap.
   const [products, blogs, deals] = await Promise.all([getProducts(), getPublishedBlogs(), getActiveDeals()])
-  const staticPaths = ["/", "/shop", "/blog", "/guides", ...GUIDES.map(guide => `/guides/${guide.slug}`), "/deals", "/testers", "/about", "/contact", "/privacy", "/terms", "/refund"]
+  const staticPaths = ["/", "/shop", "/blog", "/guides", ...GUIDES.map(guide => `/guides/${guide.slug}`), "/deals", "/testers", "/about", "/contact", "/privacy", "/terms", "/refund", ...CITIES.map(city => `/perfume-delivery/${city.slug}`)]
   const dated = (url: string, value: any) => {
     const modified = isoDate(value)
     return { url: absoluteUrl(url), ...(modified ? { lastModified: modified } : {}) }

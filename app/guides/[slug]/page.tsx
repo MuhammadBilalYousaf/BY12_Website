@@ -75,6 +75,46 @@ function InspiredGuide({ products }: { products: Product[] }) {
   </>
 }
 
+function LastLongerGuide() {
+  return <>
+    <p>How long a perfume lasts depends on the fragrance itself, your skin, the weather and how you apply it. You cannot change the formula, but these habits help any perfume, including BY12 fragrances, stay with you for longer.</p>
+    <section><h2>1. Apply after a shower, on moisturised skin</h2><p>Fragrance holds better on hydrated skin. Apply an unscented lotion first, then spray your perfume.</p></section>
+    <section><h2>2. Spray on pulse points</h2><p>Wrists, the sides of the neck, behind the ears and the inner elbows are warm areas that help the scent develop through the day.</p></section>
+    <section><h2>3. Do not rub your wrists together</h2><p>Rubbing breaks down the lighter top notes faster. Spray and let it dry on its own.</p></section>
+    <section><h2>4. Spray a little on clothes</h2><p>Fabric often holds scent longer than skin. Test on a hidden area first, as some fragrances can mark light or delicate fabrics.</p></section>
+    <section><h2>5. Spray your hair or hairbrush lightly</h2><p>A light mist on a hairbrush leaves a soft trail as you move. Avoid soaking the hair, as alcohol can dry it.</p></section>
+    <section><h2>6. Use the right number of sprays</h2><p>Two to four sprays is enough for most people. More is not always better, especially in an office or a closed space.</p></section>
+    <section><h2>7. Store the bottle away from heat and sunlight</h2><p>Heat, light and humidity can change a fragrance over time. Keep your bottle in its box or a cool drawer, not in the bathroom or the car.</p></section>
+    <section><h2>8. Keep the cap on</h2><p>Closing the bottle after use helps protect the fragrance from air.</p></section>
+    <section><h2>9. Carry a small size for top-ups</h2><p>In hot Pakistani summers fragrance fades faster. A smaller bottle in your bag makes a midday refresh easy. Compare sizes in our <Link href="/guides/30ml-vs-50ml-perfume">30ml vs 50ml guide</Link>.</p></section>
+    <section><h2>Choose a fragrance you enjoy wearing</h2><p>Explore the <Link href="/shop">BY12 collection</Link> or try an available <Link href="/testers">sample</Link> first.</p></section>
+  </>
+}
+
+function GiftGuide() {
+  return <>
+    <p>A perfume is one of the most personal gifts you can give. Whether it is for Eid, a wedding, a birthday or an anniversary, these steps help you choose a scent the person will actually wear.</p>
+    <section><h2>Think about their style</h2><p>Notice what they already wear. Someone who likes warm, sweet or coffee-like scents may enjoy a richer fragrance, while someone who prefers fresh or floral scents may like something lighter. Read each product's scent description before choosing.</p></section>
+    <section><h2>Choose for him or for her</h2><p>Browse the <Link href="/shop/men">men's perfumes</Link> and <Link href="/shop/women">women's perfumes</Link>. Categories are a starting point; personal taste matters more.</p></section>
+    <section><h2>Pick a size that fits the occasion</h2><p>A 30ml bottle is a good first gift when you are unsure of their taste. A 50ml bottle suits someone who already loves that scent. Compare prices in our <Link href="/guides/30ml-vs-50ml-perfume">size guide</Link>.</p></section>
+    <section><h2>Try a sample first if you can</h2><p>If you have time, order an available <Link href="/testers">tester</Link> to check the scent yourself before buying the full bottle.</p></section>
+    <section><h2>Order early for Eid and weddings</h2><p>Delivery usually takes 2 to 5 working days, and couriers get busy before Eid and the wedding season. Order a week ahead to be safe. Delivery is Rs. 250 and free on orders over Rs. 4,000, and you can pay with Cash on Delivery.</p></section>
+    <section><h2>Check the return policy</h2><p>Unopened products can be returned within 7 days. Read the <Link href="/refund">refund policy</Link>, or <Link href="/contact">contact BY12</Link> for gift advice.</p></section>
+  </>
+}
+
+function OrderGuide() {
+  return <>
+    <p>Ordering perfume online in Pakistan is simple at BY12. Here is how it works from choosing a fragrance to receiving your parcel.</p>
+    <section><h2>Step 1: Choose your perfume</h2><p>Open the <Link href="/shop">BY12 shop</Link> and read the scent description of each perfume. If you are unsure, compare them in our <Link href="/guides/coffeeno-vs-ravla">Coffeeno vs Ravla guide</Link>.</p></section>
+    <section><h2>Step 2: Select the size</h2><p>On the product page, choose 30ml or 50ml. The price and stock update for the size you pick.</p></section>
+    <section><h2>Step 3: Add to cart and check out</h2><p>Enter your name, phone number and full address. Double-check the city and phone number so the courier can reach you.</p></section>
+    <section><h2>Step 4: Pay with Cash on Delivery</h2><p>You pay when the parcel arrives. Delivery is Rs. 250, and free on orders over Rs. 4,000.</p></section>
+    <section><h2>Step 5: Track your order</h2><p>Orders usually arrive in 2 to 5 working days. Use the <Link href="/track-order">order tracking page</Link> to see the status.</p></section>
+    <section><h2>Returns</h2><p>Unopened products can be returned within 7 days. See the <Link href="/refund">refund policy</Link>, or <Link href="/contact">contact BY12</Link> if you need help with an order.</p></section>
+  </>
+}
+
 export default async function GuidePage({ params }: { params: Promise<{ slug: string }> }) {
   const guide = guideFor((await params).slug)
   const allProducts = await getProducts()
@@ -88,7 +128,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
     <article className="max-w-4xl mx-auto px-4 pb-16">
       <header className="py-6 mb-8 border-b border-slate-700"><p className="text-accent text-sm uppercase tracking-widest mb-4">BY12 buying guide</p><h1 className="text-3xl md:text-5xl font-bold text-white leading-tight mb-5">{guide.title}</h1><p className="text-lg text-slate-300 leading-relaxed">{guide.description}</p></header>
       <div className="text-slate-300 leading-relaxed space-y-6 [&_section]:space-y-4 [&_section]:pt-3 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-white [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:text-white [&_a]:text-accent [&_a:hover]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_li]:mb-2">
-        {guide.slug === "30ml-vs-50ml-perfume" ? <BottleSizeGuide products={products} /> : guide.slug === "coffeeno-vs-ravla" ? <FragranceComparisonGuide products={products} testers={allProducts.filter(product => product.isTester)} /> : <InspiredGuide products={products} />}
+        {guide.slug === "how-to-make-perfume-last-longer" ? <LastLongerGuide /> : guide.slug === "perfume-gift-guide-pakistan" ? <GiftGuide /> : guide.slug === "order-perfume-online-pakistan" ? <OrderGuide /> : guide.slug === "30ml-vs-50ml-perfume" ? <BottleSizeGuide products={products} /> : guide.slug === "coffeeno-vs-ravla" ? <FragranceComparisonGuide products={products} testers={allProducts.filter(product => product.isTester)} /> : <InspiredGuide products={products} />}
       </div>
       <nav aria-label="Related buying guides" className="mt-12 pt-6 border-t border-slate-700 flex flex-col gap-3 text-accent">{GUIDES.filter(item => item.slug !== guide.slug).map(item => <Link className="hover:underline" key={item.slug} href={`/guides/${item.slug}`}>{item.title} →</Link>)}<Link href="/shop" className="hover:underline">Explore the BY12 collection →</Link></nav>
     </article>

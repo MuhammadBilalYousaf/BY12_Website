@@ -5,6 +5,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { Mail, Phone, MapPin, Facebook, Instagram, Send, Loader2, CheckCircle } from "lucide-react"
 import { FadeInSection } from "@/components/animated-section"
+import { CITIES } from "@/lib/cities"
 import { trackNewsletter, trackFormFieldChange, getOrCreateGuestId, linkGuestInteractionsToEmail } from "@/lib/tracking"
 
 export default function Footer() {
@@ -79,7 +80,7 @@ export default function Footer() {
             <div className="flex items-center gap-3 mb-6">
               <Image
                 src="/logo.png"
-                alt="BY12"
+                alt="BY12 – Bilal Yousaf 12 logo"
                 width={80}
                 height={80}
                 loading="lazy"
@@ -87,7 +88,7 @@ export default function Footer() {
               />
             </div>
             <p className="text-slate-400 text-sm mb-6 leading-relaxed">
-              Explore BY12 inspired perfumes, made for everyday confidence and available for delivery across Pakistan.
+              Inspired perfumes by Bilal Yousaf, made for everyday confidence and delivered across Pakistan.
             </p>
             <div className="flex gap-3">
               <a href="https://web.facebook.com/profile.php?id=61586869565572" target="_blank" rel="noopener noreferrer" aria-label="Follow us on Facebook" className="w-10 h-10 rounded-xl bg-slate-800/50 border border-slate-700 flex items-center justify-center text-slate-400 hover:text-accent hover:border-accent/50 hover:bg-accent/10 transition-all duration-300">
@@ -223,11 +224,15 @@ export default function Footer() {
           </div>
         </div>
 
+        <nav aria-label="Perfume delivery by city" className="pb-6 text-xs text-slate-500 flex flex-wrap gap-x-4 gap-y-2">
+          <span className="text-slate-400">Perfume delivery:</span>
+          {CITIES.map(city => <Link key={city.slug} href={`/perfume-delivery/${city.slug}`} className="hover:text-accent transition-colors">{city.name}</Link>)}
+        </nav>
         {/* Bottom Section */}
         <div className="pt-8 border-t border-slate-800">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
             <p className="text-sm text-slate-500">
-              © 2026 BY12. All rights reserved.
+              © 2026 BY12 – Bilal Yousaf 12. All rights reserved.
             </p>
             <div className="flex items-center gap-6 text-sm">
               <Link href="/privacy" className="text-slate-500 hover:text-accent transition-colors duration-300">Privacy Policy</Link>

@@ -9,39 +9,16 @@ import Footer from "@/components/footer"
 import BlogSection from "@/components/blog-section"
 import PerfumeDiscovery from "@/components/perfume-discovery"
 import type { Metadata } from "next"
+import { pageMetadata } from "@/lib/seo"
 import { getProducts, getPublishedBlogs, getActiveDeals } from "@/lib/catalog"
 
 export const dynamic = "force-dynamic"
 
-export const metadata: Metadata = {
-  title: "Inspired Perfumes in Pakistan | BY12 Perfumes",
-  description: "Explore BY12 inspired perfumes for men and women in Pakistan. Compare Coffeeno and Ravla, choose your size and shop with Cash on Delivery.",
-  openGraph: {
-    title: "Inspired Perfumes in Pakistan | BY12 Perfumes",
-    description: "Explore BY12 inspired perfumes for men and women in Pakistan. Compare Coffeeno and Ravla, bottle sizes and current prices.",
-    url: "https://www.bilalyousaf12.store",
-    siteName: "BY12 Perfumes",
-    images: [
-      {
-        url: "/opengraph-image",
-        width: 1200,
-        height: 630,
-        alt: "BY12 Premium Perfume Collection",
-      },
-    ],
-    locale: "en_US",
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Inspired Perfumes in Pakistan | BY12 Perfumes",
-    description: "Explore BY12 inspired perfumes in Pakistan. Compare Coffeeno and Ravla, bottle sizes and available testers.",
-    images: ["/opengraph-image"],
-  },
-  alternates: {
-    canonical: "https://www.bilalyousaf12.store",
-  },
-}
+export const metadata: Metadata = pageMetadata({
+  title: "BY12 – Bilal Yousaf 12 | Official Website",
+  description: "BY12 (Bilal Yousaf 12) is the official perfume brand by Bilal Yousaf. Shop inspired perfumes for men and women in Pakistan with Cash on Delivery.",
+  path: "/",
+})
 
 export default async function Home() {
   const [products, blogs, deals] = await Promise.all([getProducts(), getPublishedBlogs(), getActiveDeals()])

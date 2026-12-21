@@ -3,7 +3,13 @@ import type { Deal } from "@/lib/types"
 import { toSlug } from "@/lib/utils"
 
 export const SITE_URL = "https://www.bilalyousaf12.store"
-export const SITE_NAME = "BY12 Perfumes"
+export const SITE_NAME = "BY12"
+export const BRAND_ALT_NAMES = ["Bilal Yousaf 12", "Bilal Yousaf", "BY 12", "Bilal Yousaf12", "Bilal Yusuf 12", "Bilal Yusuf", "BY12 Perfumes"]
+export const SOCIAL_LINKS = [
+  "https://web.facebook.com/profile.php?id=61586869565572",
+  "https://www.instagram.com/bilalyousaf12.pk/",
+  "https://www.tiktok.com/@bilalyousaf12.pk",
+]
 export const CATEGORIES = ["Men", "Women", "Unisex"] as const
 
 export function absoluteUrl(path = "/") {
@@ -39,10 +45,11 @@ export function pageMetadata({ title, description, path, image, type = "website"
   const images = [{ url: absoluteUrl(image || "/opengraph-image"), alt: title }]
   return {
     title: { absolute: fullTitle },
+    applicationName: SITE_NAME,
     description: plainText(description).slice(0, 170),
     alternates: { canonical: absoluteUrl(path) },
     ...(noindex ? { robots: { index: false, follow: true, googleBot: { index: false, follow: true } } } : {}),
-    openGraph: { title: fullTitle, description: plainText(description).slice(0, 170), type, url: absoluteUrl(path), siteName: SITE_NAME, images },
+    openGraph: { title: fullTitle, description: plainText(description).slice(0, 170), type, url: absoluteUrl(path), siteName: SITE_NAME, locale: "en_PK", images },
     twitter: { card: "summary_large_image", title: fullTitle, description: plainText(description).slice(0, 170), images: images.map(item => item.url) },
   }
 }

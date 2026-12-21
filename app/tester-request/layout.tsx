@@ -1,14 +1,12 @@
 import type { Metadata } from "next"
+import { pageMetadata } from "@/lib/seo"
 
-export const metadata: Metadata = {
-  title: "Become a Tester | BY12 Perfumes",
-  description: "Join our exclusive tester program and discover new fragrances before anyone else. Share your feedback and get rewarded!",
-}
+export const metadata: Metadata = pageMetadata({
+  title: "Become a Perfume Tester | BY12 – Bilal Yousaf 12",
+  description: "Join the BY12 tester program, try new Bilal Yousaf 12 fragrances first and share your feedback.",
+  path: "/tester-request",
+})
 
-export default function TesterRequestLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default function TesterRequestLayout({ children }: { children: React.ReactNode }) {
   return children
 }

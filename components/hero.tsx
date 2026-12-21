@@ -10,7 +10,7 @@ export default function Hero() {
   const reduceMotion = useReducedMotion()
   const { props: heroImage } = getImageProps({
     src: "/all_png.png",
-    alt: "BY12 perfume collection",
+    alt: "BY12 – Bilal Yousaf 12 perfume collection",
     fill: true,
     quality: 75,
     sizes: "50vw",
@@ -51,17 +51,16 @@ export default function Hero() {
 
           <HeroReveal delay={0.18} blur>
             <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold text-white mb-6 leading-tight">
-              Inspired{" "}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-accent via-yellow-400 to-accent">
-                Perfumes
+                BY12
               </span>{" "}
-              in Pakistan
+              Inspired Perfumes in Pakistan
             </h1>
           </HeroReveal>
 
           <HeroReveal delay={0.3} blur={false}>
             <p className="text-lg md:text-xl text-slate-300 mb-10 leading-relaxed max-w-xl">
-              Discover BY12 inspired fragrances for everyday confidence. Explore our scents, choose your size and order across Pakistan.
+              Crafted by Bilal Yousaf, BY12 brings inspired fragrances for everyday confidence. Choose your size and order across Pakistan.
             </p>
           </HeroReveal>
 

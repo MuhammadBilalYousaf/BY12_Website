@@ -11,6 +11,7 @@ import Navbar from "@/components/navbar"
 import Footer from "@/components/footer"
 import ProductCard from "@/components/product-card"
 import ProductBuyingGuide from "@/components/product-buying-guide"
+import ProductFaq from "@/components/product-faq"
 import PageBreadcrumb from "@/components/page-breadcrumb"
 import { CatalogProductSchema, BreadcrumbSchema } from "@/components/seo-schemas"
 import Toast from "@/components/toast"
@@ -910,6 +911,8 @@ export default function ProductPageClient({ initialProduct, initialSize, initial
             )}
           </div>
           </FadeInSection>
+
+          <ProductFaq product={product} />
 
           {/* You May Also Like Section */}
           {relatedProducts.length > 0 && (

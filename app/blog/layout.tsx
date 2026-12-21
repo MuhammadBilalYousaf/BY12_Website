@@ -1,25 +1,12 @@
 import type { Metadata } from "next"
+import { pageMetadata } from "@/lib/seo"
 
-export const metadata: Metadata = {
-  title: "Perfume Blog | Fragrance Tips & Guides | BY12",
-  description: "Explore our perfume blog for expert fragrance tips, seasonal scent guides, perfume history, and the latest trends in luxury fragrances.",
-  keywords: "perfume blog, fragrance tips, how to choose perfume, perfume guides, scent trends, BY12 blog",
-  alternates: {
-    canonical: "https://www.bilalyousaf12.store/blog",
-  },
-  openGraph: {
-    title: "Perfume Blog | Fragrance Tips & Guides | BY12",
-    description: "Expert fragrance tips, guides, and the latest trends in luxury perfumes.",
-    type: "website",
-    url: "https://www.bilalyousaf12.store/blog",
-    images: ["/opengraph-image"],
-  },
-}
+export const metadata: Metadata = pageMetadata({
+  title: "Perfume Blog by BY12 – Bilal Yousaf 12",
+  description: "Fragrance tips, scent guides and perfume news from BY12, the perfume brand by Bilal Yousaf in Pakistan.",
+  path: "/blog",
+})
 
-export default function BlogLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default function BlogLayout({ children }: { children: React.ReactNode }) {
   return children
 }
