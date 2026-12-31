@@ -7,6 +7,8 @@ import { variantPrice } from "@/lib/product-pricing"
 export const OFFER_PERCENT = 40
 // 12:00 AM Pakistan time, on the night of 1 January 2027
 export const OFFER_ENDS_AT = Date.parse("2027-01-02T00:00:00+05:00")
+// Shown to customers; 11:59 PM avoids confusion about which night "12 AM" means
+export const OFFER_ENDS_LABEL = "Friday 1 January, 11:59 PM"
 
 export const isOfferActive = (now = Date.now()) => now < OFFER_ENDS_AT
 

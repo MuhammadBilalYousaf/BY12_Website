@@ -5,6 +5,7 @@ import Link from "next/link"
 import { motion, useReducedMotion } from "framer-motion"
 import { ChevronRight, Sparkles } from "lucide-react"
 import { HeroReveal } from "@/components/animated-section"
+import NewYearFireworks from "@/components/new-year-fireworks"
 
 export default function Hero() {
   const reduceMotion = useReducedMotion()
@@ -39,6 +40,7 @@ export default function Hero() {
         <div className="absolute bottom-20 right-1/4 w-96 h-96 bg-accent/10 rounded-full blur-3xl" />
         <div className="absolute top-1/3 right-10 w-64 h-64 bg-yellow-500/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: "1s" }} />
       </motion.div>
+      <NewYearFireworks />
 
       <div className="relative max-w-7xl mx-auto px-4 h-full flex items-center">
         <div className="max-w-2xl z-10">
