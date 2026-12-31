@@ -1,12 +1,14 @@
 "use client"
 
-import React, { createContext, useContext, useState, useEffect } from "react"
+import React, { createContext, useContext, useState, useEffect, useMemo } from "react"
 import { useAuth } from "./auth-context"
 import { doc, setDoc, getDoc } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { trackCartOperation, getOrCreateGuestId } from "@/lib/tracking"
 import type { Product, CartItem } from "@/lib/types"
 import { recordEcommerce } from "@/lib/google-analytics"
+import { applyOffer, currentSizePrice } from "@/lib/new-year-offer"
+import { useNewYearOffer } from "@/lib/hooks/use-new-year-offer"
 
 interface CartContextType {
   items: CartItem[]
@@ -26,7 +28,15 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined)
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([])
+  const [savedItems, setItems] = useState<CartItem[]>([])
+  const offerActive = useNewYearOffer()
+  // Carts are saved at normal prices; the offer is added here only while it runs,
+  // so a cart filled during the offer goes back to normal prices once it ends.
+  const items = useMemo(() => savedItems.map((item) => ({
+    ...item,
+    product: applyOffer(item.product, offerActive),
+    selectedPrice: currentSizePrice(item.product, item.selectedSize, offerActive) ?? item.selectedPrice,
+  })), [savedItems, offerActive])
   const [isLoading, setIsLoading] = useState(true)
   const [discount, setDiscount] = useState(0)
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null)
@@ -165,10 +175,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return { resolvedSize: selectedSize, resolvedPrice: basePrice }
   }
 
-  const addItem = (product: Product, quantity: number = 1, selectedSize?: number, selectedPrice?: number) => {
-    const { resolvedSize, resolvedPrice } = resolveItemSelection(product, selectedSize, selectedPrice)
+  const addItem = (pricedProduct: Product, quantity: number = 1, selectedSize?: number, selectedPrice?: number) => {
+    const selection = resolveItemSelection(pricedProduct, selectedSize, selectedPrice)
+    const resolvedSize = selection.resolvedSize
+    const product = applyOffer(pricedProduct, false)
+    const resolvedPrice = currentSizePrice(product, resolvedSize, false) ?? selection.resolvedPrice
     const sampleAlreadyAdded = product.isTester && items.some(item => item.product.id === product.id && item.selectedSize === resolvedSize)
-    if (!sampleAlreadyAdded) recordEcommerce("add_to_cart", [{ product, quantity: product.isTester ? 1 : quantity, selectedSize: resolvedSize, selectedPrice: resolvedPrice }])
+    if (!sampleAlreadyAdded) recordEcommerce("add_to_cart", [{ product, quantity: product.isTester ? 1 : quantity, selectedSize: resolvedSize, selectedPrice: selection.resolvedPrice }])
 
     setItems((currentItems) => {
       // Find existing item with same product ID AND same size

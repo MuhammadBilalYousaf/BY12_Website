@@ -5,6 +5,7 @@ import { useAuth } from "./auth-context"
 import { doc, setDoc, getDoc, updateDoc, arrayUnion, arrayRemove } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import type { Product } from "@/lib/types"
+import { applyOffer } from "@/lib/new-year-offer"
 
 interface WishlistContextType {
   wishlist: Product[]
@@ -66,7 +67,8 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
     }
   }, [wishlist, user])
 
-  const addItem = async (product: Product) => {
+  const addItem = async (listedProduct: Product) => {
+    const product = applyOffer(listedProduct, false) // save normal prices only
     try {
       // Check if product already exists in wishlist
       if (wishlist.some(item => item.id === product.id)) {

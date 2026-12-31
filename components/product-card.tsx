@@ -6,6 +6,8 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ShoppingCart, Heart, Eye, Star } from "lucide-react"
 import type { Product } from "@/lib/types"
+import { applyOffer } from "@/lib/new-year-offer"
+import { useNewYearOffer } from "@/lib/hooks/use-new-year-offer"
 import { useCart, useWishlist } from "@/lib/contexts"
 import Toast from "./toast"
 import ProductDetailsModal from "./product-details-modal"
@@ -16,7 +18,8 @@ interface ProductCardProps {
   product: Product
 }
 
-export default function ProductCard({ product }: ProductCardProps) {
+export default function ProductCard({ product: listedProduct }: ProductCardProps) {
+  const product = applyOffer(listedProduct, useNewYearOffer())
   const { addItem } = useCart()
   const { addItem: addToWishlist, removeItem: removeFromWishlist, isInWishlist } = useWishlist()
   const [showToast, setShowToast] = useState(false)

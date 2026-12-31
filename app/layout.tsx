@@ -10,6 +10,7 @@ import { OrganizationSchema, WebsiteSchema, LocalBusinessSchema } from "@/compon
 import { PageTransition } from "@/components/page-transition"
 import VisitorTracker from "@/components/visitor-tracker"
 import GoogleAnalytics from "@/components/google-analytics"
+import NewYearBanner from "@/components/new-year-banner"
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.bilalyousaf12.store"),
@@ -91,6 +92,7 @@ export default function RootLayout({
                   <ReferralCapture />
                   <FormAutoTracker />
                   <GoogleAnalytics />
+                  <NewYearBanner />
                   <div id="main-content">
                     <PageTransition>
                       {children}

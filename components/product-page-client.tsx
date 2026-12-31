@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect, useRef } from "react"
+import React, { useState, useEffect, useMemo, useRef } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import dynamic from "next/dynamic"
@@ -24,7 +24,9 @@ import { doc, getDoc, collection, query, where, onSnapshot, limit } from "fireba
 import { db } from "@/lib/firebase"
 import { useProductReviews } from "@/lib/hooks/use-product-reviews"
 import { trackProductView } from "@/lib/tracking"
-import { defaultSelection, calculateSalePrice } from "@/lib/product-pricing"
+import { defaultSelection, calculateSalePrice, variantPrice } from "@/lib/product-pricing"
+import { applyOffer } from "@/lib/new-year-offer"
+import { useNewYearOffer } from "@/lib/hooks/use-new-year-offer"
 import { categoryPath } from "@/lib/seo"
 import { recordEcommerce } from "@/lib/google-analytics"
 
@@ -41,11 +43,15 @@ export default function ProductPageClient({ initialProduct, initialSize, initial
   const { addItem: addToWishlist, removeItem: removeFromWishlist, isInWishlist } = useWishlist()
   const [quantity, setQuantity] = useState(1)
   const [selectedSize, setSelectedSize] = useState<number | undefined>(selection.size)
-  const [selectedPrice, setSelectedPrice] = useState<number | undefined>(selection.price)
   const [showToast, setShowToast] = useState(false)
   const [toastMessage, setToastMessage] = useState("")
   const [toastType, setToastType] = useState<"success" | "error" | "info">("success")
-  const [product, setProduct] = useState<Product | null>(initialProduct)
+  const [loadedProduct, setProduct] = useState<Product | null>(initialProduct)
+  const offerActive = useNewYearOffer()
+  const product = useMemo(() => loadedProduct && applyOffer(loadedProduct, offerActive), [loadedProduct, offerActive])
+  // Always follows the product, so the price is right the moment an offer ends
+  const pricedVariant = product?.isTester ? undefined : product?.sizeVariants?.find(v => v.size === selectedSize)
+  const selectedPrice = pricedVariant ? variantPrice(pricedVariant) : selection.price
   const [loading, setLoading] = useState(false)
   const [relatedProducts, setRelatedProducts] = useState<Product[]>(initialRelatedProducts)
   const [lightboxImage, setLightboxImage] = useState<string | null>(null)
@@ -263,11 +269,6 @@ export default function ProductPageClient({ initialProduct, initialSize, initial
       const url = new URL(window.location.href)
       url.searchParams.set("size", String(size))
       window.history.replaceState(window.history.state, "", url)
-      setSelectedPrice(
-        variant.onSale
-          ? calculateSalePrice(variant.price, variant.saleType, variant.saleValue)
-          : variant.price
-      )
     }
   }
 

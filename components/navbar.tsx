@@ -11,6 +11,9 @@ import { db } from "@/lib/firebase"
 import { collection, getDocs } from "firebase/firestore"
 import type { Deal, Product } from "@/lib/types"
 import { toSlug } from "@/lib/utils"
+import { applyOffer } from "@/lib/new-year-offer"
+import { defaultSelection } from "@/lib/product-pricing"
+import { useNewYearOffer } from "@/lib/hooks/use-new-year-offer"
 
 const menuEase = [0.22, 1, 0.36, 1] as const
 
@@ -27,6 +30,7 @@ export default function Navbar() {
   const pathname = usePathname()
   const router = useRouter()
   const reduceMotion = useReducedMotion()
+  const offerActive = useNewYearOffer()
   const { user, signOut } = useAuth()
   const { itemCount } = useCart()
   const { wishlistCount } = useWishlist()
@@ -362,7 +366,7 @@ export default function Navbar() {
                               <p className="text-sm text-slate-400 truncate">
                                 {product.category}{product.isDeal ? " • Deal" : ""}
                               </p>
-                              <p className="text-sm font-semibold text-accent">Rs. {product.price.toFixed(2)}</p>
+                              <p className="text-sm font-semibold text-accent">Rs. {defaultSelection(applyOffer(product, offerActive)).price.toFixed(2)}</p>
                             </div>
                           </button>
                         ))}

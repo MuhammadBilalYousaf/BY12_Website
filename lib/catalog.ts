@@ -3,6 +3,7 @@ import { cache } from "react"
 import { adminDb } from "@/lib/firebase-admin"
 import type { Product, BlogPost, Deal } from "@/lib/types"
 import { isoDate } from "@/lib/seo"
+import { applyOffer } from "@/lib/new-year-offer"
 
 // Only public catalog fields cross the server/client boundary. No account or order data.
 const productFields = ["name", "brand", "category", "price", "originalPrice", "onSale", "salePrice", "salePercentage", "size", "sizeVariants", "description", "imageUrl", "images", "modelUrl", "modelSize", "rating", "reviews", "stock", "inStock", "featured", "status", "isTester", "testerQuantity", "testerSize", "metaTitle", "metaDescription", "ogTitle", "ogDescription", "keywords", "altText", "fragranceLine", "fragranceNotes", "fragranceIngredients", "createdAt", "updatedAt"]
@@ -30,7 +31,7 @@ function normalizeProduct(id: string, data: Record<string, any>): Product {
   const product = publicRecord<Product>(id, data, productFields)
   product.inStock = product.isTester ? (product.testerQuantity || 0) > 0 : product.sizeVariants?.length
     ? product.sizeVariants.some(variant => variant.stock > 0) : product.inStock ?? (product.stock || 0) > 0
-  return product
+  return applyOffer(product)
 }
 
 // React cache deduplicates reads within a request only. Prices/stock are never held in a cross-request cache.
