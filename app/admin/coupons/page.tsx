@@ -51,15 +51,15 @@ export default function AdminCoupons() {
   return (
     <div className="min-h-screen">
       {/* Header */}
-      <header className="bg-slate-800 border-b border-slate-700 px-6 py-4">
+      <header className="bg-card border-b border-border px-6 py-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-white">Coupons</h1>
-            <p className="text-sm text-gray-400 mt-1">Manage discount coupons</p>
+            <h1 className="text-2xl font-bold text-foreground">Coupons</h1>
+            <p className="text-sm text-muted-foreground mt-1">Manage discount coupons</p>
           </div>
           <button
             onClick={handleAddNew}
-            className="flex items-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition"
+            className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition"
           >
             <Plus size={18} />
             Add Coupon
@@ -71,60 +71,60 @@ export default function AdminCoupons() {
         {/* Search */}
         <div className="mb-6">
           <div className="relative max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
             <input
               type="text"
               placeholder="Search coupons..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="w-full pl-10 pr-4 py-2 bg-card border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
         </div>
 
         {/* Stats */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-          <div className="bg-slate-800 rounded-lg p-4 border border-slate-700">
+          <div className="bg-card rounded-lg p-4 border border-border">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-purple-600/20 rounded-lg">
-                <Tag className="text-purple-400" size={20} />
+              <div className="p-2 bg-primary/10 rounded-lg">
+                <Tag className="text-primary" size={20} />
               </div>
               <div>
-                <p className="text-2xl font-bold text-white">{coupons.length}</p>
-                <p className="text-sm text-gray-400">Total Coupons</p>
+                <p className="text-2xl font-bold text-foreground">{coupons.length}</p>
+                <p className="text-sm text-muted-foreground">Total Coupons</p>
               </div>
             </div>
           </div>
-          <div className="bg-slate-800 rounded-lg p-4 border border-slate-700">
+          <div className="bg-card rounded-lg p-4 border border-border">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-green-600/20 rounded-lg">
-                <ToggleRight className="text-green-400" size={20} />
+                <ToggleRight className="text-green-700" size={20} />
               </div>
               <div>
-                <p className="text-2xl font-bold text-white">{coupons.filter(c => c.isActive).length}</p>
-                <p className="text-sm text-gray-400">Active</p>
+                <p className="text-2xl font-bold text-foreground">{coupons.filter(c => c.isActive).length}</p>
+                <p className="text-sm text-muted-foreground">Active</p>
               </div>
             </div>
           </div>
-          <div className="bg-slate-800 rounded-lg p-4 border border-slate-700">
+          <div className="bg-card rounded-lg p-4 border border-border">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-yellow-600/20 rounded-lg">
-                <Percent className="text-yellow-400" size={20} />
+                <Percent className="text-yellow-800" size={20} />
               </div>
               <div>
-                <p className="text-2xl font-bold text-white">{coupons.filter(c => c.discountType === "percentage").length}</p>
-                <p className="text-sm text-gray-400">Percentage</p>
+                <p className="text-2xl font-bold text-foreground">{coupons.filter(c => c.discountType === "percentage").length}</p>
+                <p className="text-sm text-muted-foreground">Percentage</p>
               </div>
             </div>
           </div>
-          <div className="bg-slate-800 rounded-lg p-4 border border-slate-700">
+          <div className="bg-card rounded-lg p-4 border border-border">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-blue-600/20 rounded-lg">
-                <Banknote className="text-blue-400" size={20} />
+                <Banknote className="text-blue-700" size={20} />
               </div>
               <div>
-                <p className="text-2xl font-bold text-white">{coupons.filter(c => c.discountType === "fixed").length}</p>
-                <p className="text-sm text-gray-400">Fixed Amount (PKR)</p>
+                <p className="text-2xl font-bold text-foreground">{coupons.filter(c => c.discountType === "fixed").length}</p>
+                <p className="text-sm text-muted-foreground">Fixed Amount (PKR)</p>
               </div>
             </div>
           </div>
@@ -133,49 +133,49 @@ export default function AdminCoupons() {
         {/* Coupons Table */}
         {loading ? (
           <div className="flex justify-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-2 border-purple-500 border-t-transparent" />
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent" />
           </div>
         ) : filteredCoupons.length === 0 ? (
-          <div className="text-center py-12 bg-slate-800 rounded-lg border border-slate-700">
-            <Tag className="mx-auto text-gray-500 mb-4" size={48} />
-            <p className="text-gray-400">No coupons found</p>
+          <div className="text-center py-12 bg-card rounded-lg border border-border">
+            <Tag className="mx-auto text-muted-foreground mb-4" size={48} />
+            <p className="text-muted-foreground">No coupons found</p>
             <button
               onClick={handleAddNew}
-              className="mt-4 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition"
+              className="mt-4 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition"
             >
               Create your first coupon
             </button>
           </div>
         ) : (
-          <div className="bg-slate-800 rounded-lg border border-slate-700 overflow-hidden">
+          <div className="bg-card rounded-lg border border-border overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr className="border-b border-slate-700 bg-slate-800/50">
-                    <th className="text-left px-6 py-4 text-sm font-semibold text-gray-300">Code</th>
-                    <th className="text-left px-6 py-4 text-sm font-semibold text-gray-300">Discount</th>
-                    <th className="text-left px-6 py-4 text-sm font-semibold text-gray-300">Min Purchase</th>
-                    <th className="text-left px-6 py-4 text-sm font-semibold text-gray-300">Usage</th>
-                    <th className="text-left px-6 py-4 text-sm font-semibold text-gray-300">Expiry</th>
-                    <th className="text-left px-6 py-4 text-sm font-semibold text-gray-300">Status</th>
-                    <th className="text-right px-6 py-4 text-sm font-semibold text-gray-300">Actions</th>
+                  <tr className="border-b border-border bg-card">
+                    <th className="text-left px-6 py-4 text-sm font-semibold text-foreground">Code</th>
+                    <th className="text-left px-6 py-4 text-sm font-semibold text-foreground">Discount</th>
+                    <th className="text-left px-6 py-4 text-sm font-semibold text-foreground">Min Purchase</th>
+                    <th className="text-left px-6 py-4 text-sm font-semibold text-foreground">Usage</th>
+                    <th className="text-left px-6 py-4 text-sm font-semibold text-foreground">Expiry</th>
+                    <th className="text-left px-6 py-4 text-sm font-semibold text-foreground">Status</th>
+                    <th className="text-right px-6 py-4 text-sm font-semibold text-foreground">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredCoupons.map((coupon) => (
-                    <tr key={coupon.id} className="border-b border-slate-700/50 hover:bg-slate-700/30 transition">
+                    <tr key={coupon.id} className="border-b border-border hover:bg-secondary transition">
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
-                          <Tag size={16} className="text-purple-400" />
-                          <span className="font-mono font-semibold text-white">{coupon.code}</span>
+                          <Tag size={16} className="text-primary" />
+                          <span className="font-mono font-semibold text-foreground">{coupon.code}</span>
                         </div>
-                        {coupon.influencerName && <span className="block text-xs text-amber-300 mt-1">{coupon.influencerName}</span>}
+                        {coupon.influencerName && <span className="block text-xs text-amber-800 mt-1">{coupon.influencerName}</span>}
                       </td>
                       <td className="px-6 py-4">
                         {coupon.trackingOnly ? (
-                          <span className="inline-flex px-2 py-1 bg-slate-600/40 text-gray-300 rounded text-sm font-semibold">Tracking only</span>
+                          <span className="inline-flex px-2 py-1 bg-secondary text-foreground rounded text-sm font-semibold">Tracking only</span>
                         ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-purple-600/20 text-purple-400 rounded text-sm font-semibold">
+                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-primary/10 text-primary rounded text-sm font-semibold">
                           {coupon.discountType === "percentage" ? (
                             <>
                               <Percent size={14} />
@@ -189,22 +189,22 @@ export default function AdminCoupons() {
                         </span>
                         )}
                         {coupon.discountType === "percentage" && coupon.maxDiscount > 0 && (
-                          <span className="block text-xs text-gray-400 mt-1">
+                          <span className="block text-xs text-muted-foreground mt-1">
                             Max: Rs. {coupon.maxDiscount}
                           </span>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-gray-300">
+                      <td className="px-6 py-4 text-foreground">
                         {coupon.minPurchase > 0 ? `Rs. ${coupon.minPurchase}` : "None"}
                       </td>
-                      <td className="px-6 py-4 text-gray-300">
+                      <td className="px-6 py-4 text-foreground">
                         {coupon.usedCount} / {coupon.usageLimit > 0 ? coupon.usageLimit : "∞"}
                       </td>
                       <td className="px-6 py-4">
-                        <span className={`text-sm ${isExpired(coupon.expiryDate) ? "text-red-400" : "text-gray-300"}`}>
+                        <span className={`text-sm ${isExpired(coupon.expiryDate) ? "text-red-700" : "text-foreground"}`}>
                           {formatDate(coupon.expiryDate)}
                           {isExpired(coupon.expiryDate) && (
-                            <span className="block text-xs text-red-400">Expired</span>
+                            <span className="block text-xs text-red-700">Expired</span>
                           )}
                         </span>
                       </td>
@@ -213,8 +213,8 @@ export default function AdminCoupons() {
                           onClick={() => handleToggleStatus(coupon.id, coupon.isActive)}
                           className={`flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium transition ${
                             coupon.isActive
-                              ? "bg-green-600/20 text-green-400 hover:bg-green-600/30"
-                              : "bg-gray-600/20 text-gray-400 hover:bg-gray-600/30"
+                              ? "bg-green-600/20 text-green-700 hover:bg-green-600/30"
+                              : "bg-secondary text-muted-foreground hover:bg-secondary"
                           }`}
                         >
                           {coupon.isActive ? (
@@ -234,7 +234,7 @@ export default function AdminCoupons() {
                         <div className="flex items-center justify-end gap-2">
                           <button
                             onClick={() => handleEdit(coupon)}
-                            className="p-2 text-gray-400 hover:text-white hover:bg-slate-600 rounded-lg transition"
+                            className="p-2 text-muted-foreground hover:text-foreground hover:bg-secondary rounded-lg transition"
                             title="Edit"
                           >
                             <Edit2 size={16} />
@@ -249,7 +249,7 @@ export default function AdminCoupons() {
                               </button>
                               <button
                                 onClick={() => setDeleteConfirm(null)}
-                                className="px-2 py-1 bg-gray-600 text-white text-sm rounded hover:bg-gray-700 transition"
+                                className="px-2 py-1 bg-secondary text-foreground text-sm rounded hover:bg-secondary transition"
                               >
                                 Cancel
                               </button>
@@ -257,7 +257,7 @@ export default function AdminCoupons() {
                           ) : (
                             <button
                               onClick={() => setDeleteConfirm(coupon.id)}
-                              className="p-2 text-gray-400 hover:text-red-400 hover:bg-slate-600 rounded-lg transition"
+                              className="p-2 text-muted-foreground hover:text-red-700 hover:bg-secondary rounded-lg transition"
                               title="Delete"
                             >
                               <Trash2 size={16} />
@@ -423,15 +423,15 @@ function CouponModal({ isOpen, onClose, onSave, coupon, mode }: CouponModalProps
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-slate-800 rounded-lg max-w-lg w-full max-h-[90vh] overflow-y-auto">
+      <div className="bg-card rounded-lg max-w-lg w-full max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-slate-700">
-          <h2 className="text-xl font-bold text-white">
+        <div className="flex items-center justify-between p-6 border-b border-border">
+          <h2 className="text-xl font-bold text-foreground">
             {mode === "add" ? "Create New Coupon" : "Edit Coupon"}
           </h2>
           <button
             onClick={onClose}
-            className="p-2 text-gray-400 hover:text-white transition"
+            className="p-2 text-muted-foreground hover:text-foreground transition"
           >
             ✕
           </button>
@@ -440,52 +440,52 @@ function CouponModal({ isOpen, onClose, onSave, coupon, mode }: CouponModalProps
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="p-3 bg-red-600/20 border border-red-600/50 rounded-lg text-red-400 text-sm">
+            <div className="p-3 bg-red-600/20 border border-red-600/50 rounded-lg text-red-700 text-sm">
               {error}
             </div>
           )}
 
           <div>
-            <label className="block text-sm font-semibold text-gray-300 mb-2">
+            <label className="block text-sm font-semibold text-foreground mb-2">
               Coupon Code *
             </label>
             <input
               type="text"
               value={formData.code}
               onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-              className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white font-mono focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground font-mono focus:outline-none focus:ring-2 focus:ring-primary"
               placeholder="e.g., SAVE10, WELCOME20"
               disabled={mode === "edit"}
               required
             />
             {mode === "edit" && (
-              <p className="text-xs text-gray-500 mt-1">Coupon code cannot be changed</p>
+              <p className="text-xs text-muted-foreground mt-1">Coupon code cannot be changed</p>
             )}
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">
+              <label className="block text-sm font-semibold text-foreground mb-2">
                 Discount Type *
               </label>
               <select
                 value={formData.discountType}
                 onChange={(e) => setFormData({ ...formData, discountType: e.target.value as "percentage" | "fixed" })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <option value="percentage">Percentage (%)</option>
                 <option value="fixed">Fixed Amount (PKR)</option>
               </select>
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">
+              <label className="block text-sm font-semibold text-foreground mb-2">
                 Discount Value *
               </label>
               <input
                 type="number"
                 value={formData.discountValue}
                 onChange={(e) => setFormData({ ...formData, discountValue: parseFloat(e.target.value) || 0 })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 min="0"
                 max={formData.discountType === "percentage" ? 100 : undefined}
                 step={formData.discountType === "percentage" ? 1 : 0.01}
@@ -496,81 +496,81 @@ function CouponModal({ isOpen, onClose, onSave, coupon, mode }: CouponModalProps
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">
+              <label className="block text-sm font-semibold text-foreground mb-2">
                 Minimum Purchase (PKR)
               </label>
               <input
                 type="number"
                 value={formData.minPurchase}
                 onChange={(e) => setFormData({ ...formData, minPurchase: parseFloat(e.target.value) || 0 })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 min="0"
                 step="0.01"
                 placeholder="0 = No minimum"
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">
+              <label className="block text-sm font-semibold text-foreground mb-2">
                 Max Discount (PKR)
               </label>
               <input
                 type="number"
                 value={formData.maxDiscount}
                 onChange={(e) => setFormData({ ...formData, maxDiscount: parseFloat(e.target.value) || 0 })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 min="0"
                 step="0.01"
                 placeholder="0 = No limit"
                 disabled={formData.discountType === "fixed"}
               />
               {formData.discountType === "percentage" && (
-                <p className="text-xs text-gray-500 mt-1">For percentage discounts only</p>
+                <p className="text-xs text-muted-foreground mt-1">For percentage discounts only</p>
               )}
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">
+              <label className="block text-sm font-semibold text-foreground mb-2">
                 Usage Limit
               </label>
               <input
                 type="number"
                 value={formData.usageLimit}
                 onChange={(e) => setFormData({ ...formData, usageLimit: parseInt(e.target.value) || 0 })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 min="0"
                 placeholder="0 = Unlimited"
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">
+              <label className="block text-sm font-semibold text-foreground mb-2">
                 Expiry Date
               </label>
               <input
                 type="date"
                 value={formData.expiryDate}
                 onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
           </div>
 
           {/* Influencer / partner */}
           <div className="p-4 rounded-lg border border-amber-500/30 bg-amber-500/5 space-y-3">
-            <p className="text-sm font-semibold text-amber-300">Influencer / partner (optional)</p>
+            <p className="text-sm font-semibold text-amber-800">Influencer / partner (optional)</p>
             <input
               type="text"
               value={formData.influencerName}
               onChange={(e) => setFormData({ ...formData, influencerName: e.target.value })}
               placeholder="Influencer name, e.g. Ali Khan (Instagram)"
-              className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-gray-400"
+              className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground placeholder:text-muted-foreground"
             />
             <div className="grid grid-cols-2 gap-3">
               <select
                 value={formData.commissionType}
                 onChange={(e) => setFormData({ ...formData, commissionType: e.target.value as "percent" | "fixed" })}
-                className="px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white"
+                className="px-3 py-2 bg-muted border border-border rounded-lg text-foreground"
                 aria-label="Commission type"
               >
                 <option value="percent">Commission % of sale</option>
@@ -581,11 +581,11 @@ function CouponModal({ isOpen, onClose, onSave, coupon, mode }: CouponModalProps
                 min={0}
                 value={formData.commissionValue}
                 onChange={(e) => setFormData({ ...formData, commissionValue: parseFloat(e.target.value) || 0 })}
-                className="px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white"
+                className="px-3 py-2 bg-muted border border-border rounded-lg text-foreground"
                 aria-label="Commission value"
               />
             </div>
-            <label className="flex items-start gap-3 text-sm text-gray-300 cursor-pointer">
+            <label className="flex items-start gap-3 text-sm text-foreground cursor-pointer">
               <input
                 type="checkbox"
                 checked={formData.trackingOnly}
@@ -594,7 +594,7 @@ function CouponModal({ isOpen, onClose, onSave, coupon, mode }: CouponModalProps
               />
               <span>Tracking link only (no discount). Orders from this influencer's link are counted, but customers get no discount.</span>
             </label>
-            <p className="text-xs text-gray-400">Commission is counted on completed orders only (sale amount after discount, excluding shipping). Leave 0 for none.</p>
+            <p className="text-xs text-muted-foreground">Commission is counted on completed orders only (sale amount after discount, excluding shipping). Leave 0 for none.</p>
           </div>
 
           <div className="flex items-center gap-3">
@@ -603,18 +603,18 @@ function CouponModal({ isOpen, onClose, onSave, coupon, mode }: CouponModalProps
               id="isActive"
               checked={formData.isActive}
               onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-              className="w-5 h-5 text-purple-600 rounded focus:ring-purple-500"
+              className="w-5 h-5 text-primary rounded focus:ring-primary"
             />
-            <label htmlFor="isActive" className="text-gray-300 cursor-pointer">
+            <label htmlFor="isActive" className="text-foreground cursor-pointer">
               Coupon is active
             </label>
           </div>
 
           {/* Preview */}
-          <div className="p-4 bg-slate-700/50 rounded-lg border border-slate-600">
-            <p className="text-sm text-gray-400 mb-2">Preview:</p>
-            <p className="text-white">
-              <span className="font-mono font-bold text-purple-400">{formData.code || "CODE"}</span>
+          <div className="p-4 bg-muted rounded-lg border border-border">
+            <p className="text-sm text-muted-foreground mb-2">Preview:</p>
+            <p className="text-foreground">
+              <span className="font-mono font-bold text-primary">{formData.code || "CODE"}</span>
               {" - "}
               {formData.discountType === "percentage" 
                 ? `${formData.discountValue}% off`
@@ -629,14 +629,14 @@ function CouponModal({ isOpen, onClose, onSave, coupon, mode }: CouponModalProps
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition"
+              className="flex-1 px-4 py-2 bg-muted text-foreground rounded-lg hover:bg-secondary transition"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition disabled:opacity-50"
+              className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition disabled:opacity-50"
             >
               {isSaving ? "Saving..." : mode === "add" ? "Create Coupon" : "Save Changes"}
             </button>

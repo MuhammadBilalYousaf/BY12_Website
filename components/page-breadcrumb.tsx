@@ -1,49 +1,12 @@
-"use client"
-
 import Link from "next/link"
-import { Home, ChevronRight } from "lucide-react"
 
-interface BreadcrumbItem {
-  label: string
-  href?: string
-}
-
-interface PageBreadcrumbProps {
-  items: BreadcrumbItem[]
-  className?: string
-}
-
-export default function PageBreadcrumb({ items, className = "" }: PageBreadcrumbProps) {
+export default function PageBreadcrumb({ items, className = "" }: { items: { label: string; href?: string }[]; className?: string }) {
   return (
-    <nav 
-      aria-label="Breadcrumb" 
-      className={`flex flex-wrap items-center gap-2 text-sm ${className}`}
-    >
-      <Link 
-        href="/" 
-        className="flex items-center gap-1 text-slate-400 hover:text-accent transition-colors flex-shrink-0"
-      >
-        <Home size={16} />
-        <span className="sr-only">Home</span>
-      </Link>
-      
-      {items.map((item, index) => (
-        <div key={index} className="flex items-center gap-2 flex-wrap">
-          <ChevronRight size={14} className="text-slate-600 flex-shrink-0" />
-          {item.href ? (
-            <Link 
-              href={item.href}
-              className="text-slate-400 hover:text-accent transition-colors break-words"
-            >
-              {item.label}
-            </Link>
-          ) : (
-            <span className="text-white font-medium break-words">
-              {item.label}
-            </span>
-          )}
-        </div>
-      ))}
+    <nav aria-label="Breadcrumb" className={`text-[.9375rem] text-quiet ${className}`}>
+      <ol className="flex min-w-0 items-center gap-x-2 whitespace-nowrap">
+        <li><Link href="/" className="inline-flex min-h-10 items-center hover:text-ink hover:underline">Home</Link></li>
+        {items.map(i => <li key={i.label} className={`flex items-center gap-x-2 ${i.href ? "shrink-0" : "min-w-0"}`}><span aria-hidden="true">/</span>{i.href ? <Link href={i.href} className="inline-flex min-h-10 items-center hover:text-ink hover:underline">{i.label}</Link> : <span aria-current="page" className="truncate text-ink">{i.label}</span>}</li>)}
+      </ol>
     </nav>
   )
 }

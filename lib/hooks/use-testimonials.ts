@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react"
 import { collection, query, onSnapshot, orderBy, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, where, getDocs } from "firebase/firestore"
 import { db } from "@/lib/firebase"
+import { refreshSite } from "@/lib/admin/refresh"
 
 export interface Testimonial {
   id: string
@@ -77,6 +78,7 @@ export function useTestimonials(onlyApproved: boolean = false) {
       }
 
       const docRef = await addDoc(collection(db, "testimonials"), newTestimonial)
+      void refreshSite("reviews")
       return { success: true, id: docRef.id }
     } catch (err: any) {
       console.error("Error adding testimonial:", err)
@@ -92,6 +94,7 @@ export function useTestimonials(onlyApproved: boolean = false) {
         ...updates,
         updatedAt: serverTimestamp(),
       })
+      void refreshSite("reviews")
       return { success: true }
     } catch (err: any) {
       console.error("Error updating testimonial:", err)
@@ -103,6 +106,7 @@ export function useTestimonials(onlyApproved: boolean = false) {
   const deleteTestimonial = async (id: string) => {
     try {
       await deleteDoc(doc(db, "testimonials", id))
+      void refreshSite("reviews")
       return { success: true }
     } catch (err: any) {
       console.error("Error deleting testimonial:", err)

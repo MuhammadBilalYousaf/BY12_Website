@@ -10,6 +10,8 @@ export const SOCIAL_LINKS = [
   "https://www.instagram.com/bilalyousaf12.pk/",
   "https://www.tiktok.com/@bilalyousaf12.pk",
 ]
+/** The picture people see when a page is shared and has none of its own. */
+export const SHARE_IMAGE = "/brand/share-home.jpg"
 export const CATEGORIES = ["Men", "Women", "Unisex"] as const
 
 export function absoluteUrl(path = "/") {
@@ -42,7 +44,9 @@ export function pageMetadata({ title, description, path, image, type = "website"
   title: string; description: string; path: string; image?: string; type?: "website" | "article"; noindex?: boolean
 }): Metadata {
   const fullTitle = /\bBY12\b/i.test(title) ? title : `${title} | ${SITE_NAME}`
-  const images = [{ url: absoluteUrl(image || "/opengraph-image"), alt: title }]
+  const picture = image || SHARE_IMAGE
+  // WhatsApp and Facebook show a large picture at once when they are told its size.
+  const images = [{ url: absoluteUrl(picture), alt: title, ...(picture.startsWith("/brand/share-") ? { width: 1200, height: 630, type: "image/jpeg" } : {}) }]
   return {
     title: { absolute: fullTitle },
     applicationName: SITE_NAME,

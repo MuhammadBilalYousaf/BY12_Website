@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
 import { FieldValue } from "firebase-admin/firestore"
 import { adminDb } from "@/lib/firebase-admin"
+import { tooBig, tooMany } from "@/lib/server/soft-limit"
 
 // Counts one visit from an influencer/referral link (?coupon=CODE / ?ref=CODE).
 // Only existing coupon codes are counted, so random URLs can't create junk data.
 export async function POST(request: NextRequest) {
+  if (tooBig(request, 2_000) || tooMany(request, "ref", 10, 3600)) return NextResponse.json({ ok: false }, { status: 429 })
   try {
     const { code } = await request.json()
     const id = String(code || "").toUpperCase().trim().replace(/\s+/g, "_")

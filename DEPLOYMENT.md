@@ -23,7 +23,7 @@ NEXT_PUBLIC_FIREBASE_PROJECT_ID=your_project_id
 NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_storage_bucket
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_messaging_sender_id
 NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
-NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL=http://localhost:3000/auth/callback
+# plus the server-only values listed in scripts/firebase-setup.md, step 7
 \`\`\`
 
 ## Step 3: Install Dependencies
@@ -86,7 +86,7 @@ Update your Firebase authentication redirect URLs:
 
 ### SEO Setup
 - Verify Google Search Console
-- Submit sitemap at `/public/sitemap.xml`
+- Submit `/sitemap.xml`
 - Monitor search rankings
 
 ## Step 8: Domain Configuration (Optional)

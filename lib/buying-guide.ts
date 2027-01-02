@@ -25,11 +25,13 @@ export const GUIDES = [
   {
     slug: "perfume-gift-guide-pakistan",
     title: "Perfume Gift Guide: How to Choose a Perfume as a Gift in Pakistan",
+    seoTitle: "Perfume Gift Guide for Pakistan: How to Choose",
     description: "How to choose a perfume gift for him or her in Pakistan: picking a scent style, size, budget, samples and delivery before Eid, weddings or birthdays.",
   },
   {
     slug: "order-perfume-online-pakistan",
     title: "How to Order Perfume Online in Pakistan with Cash on Delivery",
+    seoTitle: "Order Perfume Online in Pakistan, Cash on Delivery",
     description: "A step-by-step guide to ordering BY12 perfume online in Pakistan: choosing a size, Cash on Delivery, delivery charges, tracking and returns.",
   },
 ] as const
@@ -62,5 +64,5 @@ export function listedNotes(product: Pick<Product, "fragranceNotes">) {
 }
 
 export function money(value: number) {
-  return `Rs. ${value.toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return `Rs ${Math.round(value).toLocaleString("en-PK")}`
 }

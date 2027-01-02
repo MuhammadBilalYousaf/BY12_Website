@@ -122,19 +122,19 @@ export default function AdminSubscribersPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 md:p-8">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-3">
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-3">
             <Users className="w-7 h-7 text-accent" />
             Newsletter Subscribers
           </h1>
-          <p className="text-slate-400 mt-1">Manage your newsletter subscriber list</p>
+          <p className="text-muted-foreground mt-1">Manage your newsletter subscriber list</p>
         </div>
         <button
           onClick={exportSubscribers}
-          className="flex items-center gap-2 px-4 py-2.5 bg-accent hover:bg-accent/90 text-slate-900 rounded-xl font-medium transition-colors"
+          className="flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl font-medium transition-colors"
         >
           <Download size={18} />
           Export CSV
@@ -143,36 +143,36 @@ export default function AdminSubscribersPage() {
 
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-slate-800/50 border border-slate-700 rounded-xl p-4">
+        <div className="bg-card border border-border rounded-xl p-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-accent/20 rounded-lg flex items-center justify-center">
               <Users className="w-5 h-5 text-accent" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-white">{subscribers.length}</p>
-              <p className="text-sm text-slate-400">Total Subscribers</p>
+              <p className="text-2xl font-bold text-foreground">{subscribers.length}</p>
+              <p className="text-sm text-muted-foreground">Total Subscribers</p>
             </div>
           </div>
         </div>
-        <div className="bg-slate-800/50 border border-slate-700 rounded-xl p-4">
+        <div className="bg-card border border-border rounded-xl p-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-green-500/20 rounded-lg flex items-center justify-center">
-              <CheckCircle className="w-5 h-5 text-green-400" />
+              <CheckCircle className="w-5 h-5 text-green-700" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-white">{activeCount}</p>
-              <p className="text-sm text-slate-400">Active</p>
+              <p className="text-2xl font-bold text-foreground">{activeCount}</p>
+              <p className="text-sm text-muted-foreground">Active</p>
             </div>
           </div>
         </div>
-        <div className="bg-slate-800/50 border border-slate-700 rounded-xl p-4">
+        <div className="bg-card border border-border rounded-xl p-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-red-500/20 rounded-lg flex items-center justify-center">
-              <XCircle className="w-5 h-5 text-red-400" />
+              <XCircle className="w-5 h-5 text-red-700" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-white">{unsubscribedCount}</p>
-              <p className="text-sm text-slate-400">Unsubscribed</p>
+              <p className="text-2xl font-bold text-foreground">{unsubscribedCount}</p>
+              <p className="text-sm text-muted-foreground">Unsubscribed</p>
             </div>
           </div>
         </div>
@@ -180,64 +180,64 @@ export default function AdminSubscribersPage() {
 
       {/* Search */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
         <input
           type="text"
           placeholder="Search by email..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full pl-10 pr-4 py-2.5 bg-slate-800/50 border border-slate-700 rounded-xl text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/50"
+          className="w-full pl-10 pr-4 py-2.5 bg-card border border-border rounded-xl text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent/50"
         />
       </div>
 
       {/* Subscribers List */}
-      <div className="bg-slate-800/50 border border-slate-700 rounded-xl overflow-hidden">
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
         {loading ? (
           <div className="p-12 text-center">
             <div className="w-12 h-12 border-4 border-accent border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-            <p className="text-slate-400">Loading subscribers...</p>
+            <p className="text-muted-foreground">Loading subscribers...</p>
           </div>
         ) : filteredSubscribers.length === 0 ? (
           <div className="p-12 text-center">
-            <Mail className="w-12 h-12 text-slate-600 mx-auto mb-4" />
-            <p className="text-slate-400">No subscribers found</p>
+            <Mail className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+            <p className="text-muted-foreground">No subscribers found</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-slate-700 bg-slate-900/50">
-                  <th className="text-left p-4 text-sm font-semibold text-slate-300">Email</th>
-                  <th className="text-left p-4 text-sm font-semibold text-slate-300">Subscribed</th>
-                  <th className="text-left p-4 text-sm font-semibold text-slate-300">Status</th>
-                  <th className="text-right p-4 text-sm font-semibold text-slate-300">Actions</th>
+                <tr className="border-b border-border bg-muted">
+                  <th className="text-left p-4 text-sm font-semibold text-foreground">Email</th>
+                  <th className="text-left p-4 text-sm font-semibold text-foreground">Subscribed</th>
+                  <th className="text-left p-4 text-sm font-semibold text-foreground">Status</th>
+                  <th className="text-right p-4 text-sm font-semibold text-foreground">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-700">
+              <tbody className="divide-y divide-border">
                 {filteredSubscribers.map((subscriber) => (
-                  <tr key={subscriber.id} className="hover:bg-slate-700/30 transition-colors">
+                  <tr key={subscriber.id} className="hover:bg-secondary transition-colors">
                     <td className="p-4">
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 bg-accent/20 rounded-lg flex items-center justify-center">
                           <Mail className="w-4 h-4 text-accent" />
                         </div>
-                        <span className="text-white">{subscriber.email}</span>
+                        <span className="text-foreground">{subscriber.email}</span>
                       </div>
                     </td>
                     <td className="p-4">
-                      <div className="flex items-center gap-2 text-slate-400">
+                      <div className="flex items-center gap-2 text-muted-foreground">
                         <Calendar size={14} />
                         {formatDate(subscriber.subscribedAt)}
                       </div>
                     </td>
                     <td className="p-4">
                       {subscriber.status === "active" ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-green-500/20 text-green-400 rounded-full text-xs font-medium">
+                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-green-500/20 text-green-700 rounded-full text-xs font-medium">
                           <CheckCircle size={12} />
                           Active
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-red-500/20 text-red-400 rounded-full text-xs font-medium">
+                        <span className="inline-flex items-center gap-1 px-2 py-1 bg-red-500/20 text-red-700 rounded-full text-xs font-medium">
                           <XCircle size={12} />
                           Unsubscribed
                         </span>
@@ -249,15 +249,15 @@ export default function AdminSubscribersPage() {
                           onClick={() => toggleStatus(subscriber.id, subscriber.status)}
                           className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                             subscriber.status === "active"
-                              ? "bg-yellow-500/20 text-yellow-400 hover:bg-yellow-500/30"
-                              : "bg-green-500/20 text-green-400 hover:bg-green-500/30"
+                              ? "bg-yellow-500/20 text-yellow-800 hover:bg-yellow-500/30"
+                              : "bg-green-500/20 text-green-700 hover:bg-green-500/30"
                           }`}
                         >
                           {subscriber.status === "active" ? "Unsubscribe" : "Reactivate"}
                         </button>
                         <button
                           onClick={() => deleteSubscriber(subscriber.id)}
-                          className="p-2 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                          className="p-2 text-muted-foreground hover:text-red-700 hover:bg-red-500/10 rounded-lg transition-colors"
                         >
                           <Trash2 size={16} />
                         </button>

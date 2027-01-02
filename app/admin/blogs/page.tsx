@@ -4,9 +4,11 @@ import { useState, useEffect } from "react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { Plus, Edit, Trash2, Search, Eye, EyeOff, Star, StarOff, Sparkles, Loader2 } from "lucide-react"
-import { db } from "@/lib/firebase"
+import { auth, db } from "@/lib/firebase"
 import { collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp } from "firebase/firestore"
-import { useAdmin } from "@/lib/contexts"
+import { useAdminAuth } from "@/lib/contexts/admin-auth-context"
+import { refreshSite } from "@/lib/admin/refresh"
+import { UploadButton } from "@/components/admin/image-upload"
 
 interface BlogPost {
   id: string
@@ -30,7 +32,7 @@ const categories = ["Fragrance Tips", "Seasonal", "Education", "History", "Indus
 
 export default function AdminBlogsPage() {
   const router = useRouter()
-  const { admin } = useAdmin()
+  const { user: admin } = useAdminAuth()
   const [blogs, setBlogs] = useState<BlogPost[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
@@ -160,9 +162,7 @@ export default function AdminBlogsPage() {
     try {
       const response = await fetch("/api/generate-blog", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.currentUser?.getIdToken()}` },
         body: JSON.stringify({
           title: formData.title.trim()
         }),
@@ -222,19 +222,17 @@ export default function AdminBlogsPage() {
         updatedAt: serverTimestamp()
       }
 
-      console.log("Saving blog data:", blogData)
 
       if (modalMode === "add") {
         const docRef = await addDoc(collection(db, "blogs"), {
           ...blogData,
           createdAt: serverTimestamp()
         })
-        console.log("Blog created with ID:", docRef.id)
       } else if (selectedBlog) {
         await updateDoc(doc(db, "blogs", selectedBlog.id), blogData)
-        console.log("Blog updated:", selectedBlog.id)
       }
 
+      void refreshSite("blogs")
       setIsModalOpen(false)
       setFormData({
         title: "",
@@ -262,7 +260,7 @@ export default function AdminBlogsPage() {
     if (deleteConfirm === blogId) {
       try {
         await deleteDoc(doc(db, "blogs", blogId))
-        console.log("Blog deleted:", blogId)
+        void refreshSite("blogs")
         setDeleteConfirm(null)
       } catch (error: any) {
         console.error("Error deleting blog:", error)
@@ -280,6 +278,7 @@ export default function AdminBlogsPage() {
         featured: !blog.featured,
         updatedAt: serverTimestamp()
       })
+      void refreshSite("blogs")
     } catch (error: any) {
       console.error("Error updating featured status:", error)
       setError(error.message || "Failed to update featured status.")
@@ -292,6 +291,7 @@ export default function AdminBlogsPage() {
         status: blog.status === "published" ? "draft" : "published",
         updatedAt: serverTimestamp()
       })
+      void refreshSite("blogs")
     } catch (error: any) {
       console.error("Error updating status:", error)
       setError(error.message || "Failed to update status.")
@@ -314,24 +314,24 @@ export default function AdminBlogsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-900 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-amber-500"></div>
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gray-900 p-4 md:p-8">
+    <div className="min-h-screen bg-background p-4 md:p-8">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-white">Blog Management</h1>
-            <p className="text-gray-400 mt-1">Manage your blog posts and articles</p>
+            <h1 className="text-3xl font-bold text-foreground">Blog Management</h1>
+            <p className="text-muted-foreground mt-1">Manage your blog posts and articles</p>
           </div>
           <button
             onClick={handleAddBlog}
-            className="flex items-center gap-2 px-6 py-3 bg-amber-500 text-black rounded-lg font-semibold hover:bg-amber-400 transition"
+            className="flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-lg font-semibold hover:bg-primary/90 transition"
           >
             <Plus size={20} />
             Add New Blog
@@ -340,7 +340,7 @@ export default function AdminBlogsPage() {
 
         {/* Error Message */}
         {error && (
-          <div className="mb-6 p-4 bg-red-500/20 border border-red-500/50 rounded-lg text-red-400">
+          <div className="mb-6 p-4 bg-red-500/20 border border-red-500/50 rounded-lg text-red-700">
             {error}
           </div>
         )}
@@ -348,19 +348,19 @@ export default function AdminBlogsPage() {
         {/* Filters */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={20} />
             <input
               type="text"
               placeholder="Search blogs..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              className="w-full pl-10 pr-4 py-3 bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+            className="px-4 py-3 bg-card border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
           >
             <option>All Categories</option>
             {categories.map((cat) => (
@@ -370,13 +370,13 @@ export default function AdminBlogsPage() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+            className="px-4 py-3 bg-card border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
           >
             <option>All Status</option>
             <option value="published">Published</option>
             <option value="draft">Draft</option>
           </select>
-          <div className="text-gray-400 flex items-center">
+          <div className="text-muted-foreground flex items-center">
             Total: {filteredBlogs.length} blogs
           </div>
         </div>
@@ -386,12 +386,12 @@ export default function AdminBlogsPage() {
           {filteredBlogs.map((blog) => (
             <div
               key={blog.id}
-              className="bg-gray-800 rounded-xl border border-gray-700 overflow-hidden hover:border-amber-500/50 transition"
+              className="bg-card rounded-xl border border-border overflow-hidden hover:border-primary/40 transition"
             >
               {/* Image */}
               <div className="relative h-48">
                 <Image
-                  src={blog.imageUrl || "https://via.placeholder.com/400x200?text=No+Image"}
+                  src={blog.imageUrl || "/brand/niche-1000.webp"}
                   alt={blog.title}
                   fill
                   className="object-cover"
@@ -402,13 +402,13 @@ export default function AdminBlogsPage() {
                 <div className="absolute top-3 left-3 flex gap-2">
                   <span className={`px-2 py-1 text-xs font-semibold rounded ${
                     blog.status === "published" 
-                      ? "bg-green-500/20 text-green-400" 
-                      : "bg-yellow-500/20 text-yellow-400"
+                      ? "bg-green-500/20 text-green-700" 
+                      : "bg-yellow-500/20 text-yellow-800"
                   }`}>
                     {blog.status}
                   </span>
                   {blog.featured && (
-                    <span className="px-2 py-1 text-xs font-semibold rounded bg-amber-500/20 text-amber-400">
+                    <span className="px-2 py-1 text-xs font-semibold rounded bg-amber-500/20 text-amber-800">
                       Featured
                     </span>
                   )}
@@ -417,11 +417,11 @@ export default function AdminBlogsPage() {
 
               {/* Content */}
               <div className="p-4">
-                <span className="text-xs text-amber-500 font-semibold">{blog.category}</span>
-                <h3 className="text-lg font-bold text-white mt-1 line-clamp-2">{blog.title}</h3>
-                <p className="text-gray-400 text-sm mt-2 line-clamp-2">{blog.excerpt}</p>
+                <span className="text-xs text-amber-800 font-semibold">{blog.category}</span>
+                <h3 className="text-lg font-bold text-foreground mt-1 line-clamp-2">{blog.title}</h3>
+                <p className="text-muted-foreground text-sm mt-2 line-clamp-2">{blog.excerpt}</p>
                 
-                <div className="flex items-center gap-2 mt-3 text-gray-500 text-xs">
+                <div className="flex items-center gap-2 mt-3 text-muted-foreground text-xs">
                   <span>{blog.author}</span>
                   <span>•</span>
                   <span>{blog.readTime}</span>
@@ -430,13 +430,13 @@ export default function AdminBlogsPage() {
                 </div>
 
                 {/* Actions */}
-                <div className="flex items-center gap-2 mt-4 pt-4 border-t border-gray-700">
+                <div className="flex items-center gap-2 mt-4 pt-4 border-t border-border">
                   <button
                     onClick={() => toggleStatus(blog)}
                     className={`p-2 rounded-lg transition ${
                       blog.status === "published"
-                        ? "bg-green-500/20 text-green-400 hover:bg-green-500/30"
-                        : "bg-gray-700 text-gray-400 hover:bg-gray-600"
+                        ? "bg-green-500/20 text-green-700 hover:bg-green-500/30"
+                        : "bg-muted text-muted-foreground hover:bg-secondary"
                     }`}
                     title={blog.status === "published" ? "Unpublish" : "Publish"}
                   >
@@ -446,8 +446,8 @@ export default function AdminBlogsPage() {
                     onClick={() => toggleFeatured(blog)}
                     className={`p-2 rounded-lg transition ${
                       blog.featured
-                        ? "bg-amber-500/20 text-amber-400 hover:bg-amber-500/30"
-                        : "bg-gray-700 text-gray-400 hover:bg-gray-600"
+                        ? "bg-amber-500/20 text-amber-800 hover:bg-amber-500/30"
+                        : "bg-muted text-muted-foreground hover:bg-secondary"
                     }`}
                     title={blog.featured ? "Remove from featured" : "Add to featured"}
                   >
@@ -455,7 +455,7 @@ export default function AdminBlogsPage() {
                   </button>
                   <button
                     onClick={() => handleEditBlog(blog)}
-                    className="p-2 bg-blue-500/20 text-blue-400 rounded-lg hover:bg-blue-500/30 transition"
+                    className="p-2 bg-blue-500/20 text-blue-700 rounded-lg hover:bg-blue-500/30 transition"
                     title="Edit"
                   >
                     <Edit size={18} />
@@ -465,7 +465,7 @@ export default function AdminBlogsPage() {
                     className={`p-2 rounded-lg transition ${
                       deleteConfirm === blog.id
                         ? "bg-red-500 text-white"
-                        : "bg-red-500/20 text-red-400 hover:bg-red-500/30"
+                        : "bg-red-500/20 text-red-700 hover:bg-red-500/30"
                     }`}
                     title={deleteConfirm === blog.id ? "Click again to confirm" : "Delete"}
                   >
@@ -479,10 +479,10 @@ export default function AdminBlogsPage() {
 
         {filteredBlogs.length === 0 && !loading && (
           <div className="text-center py-16">
-            <p className="text-gray-400 text-lg">No blogs found</p>
+            <p className="text-muted-foreground text-lg">No blogs found</p>
             <button
               onClick={handleAddBlog}
-              className="mt-4 px-6 py-3 bg-amber-500 text-black rounded-lg font-semibold hover:bg-amber-400 transition"
+              className="mt-4 px-6 py-3 bg-primary text-white rounded-lg font-semibold hover:bg-primary/90 transition"
             >
               Create Your First Blog
             </button>
@@ -493,14 +493,14 @@ export default function AdminBlogsPage() {
       {/* Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-gray-800 rounded-xl max-w-4xl w-full my-8 max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-gray-800 px-6 py-4 border-b border-gray-700 flex items-center justify-between z-10">
-              <h2 className="text-xl font-bold text-white">
+          <div className="bg-card rounded-xl max-w-4xl w-full my-8 max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-card px-6 py-4 border-b border-border flex items-center justify-between z-10">
+              <h2 className="text-xl font-bold text-foreground">
                 {modalMode === "add" ? "Add New Blog" : "Edit Blog"}
               </h2>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="p-2 text-gray-400 hover:text-white transition"
+                className="p-2 text-muted-foreground hover:text-foreground transition"
               >
                 ✕
               </button>
@@ -508,11 +508,11 @@ export default function AdminBlogsPage() {
 
             {/* Modal Error */}
             {error && (
-              <div className="mx-6 mt-4 p-4 bg-red-500/20 border border-red-500/50 rounded-lg text-red-400">
+              <div className="mx-6 mt-4 p-4 bg-red-500/20 border border-red-500/50 rounded-lg text-red-700">
                 <p>{error}</p>
                 {retryAfter && (
                   <p className="mt-2 text-sm">
-                    💡 Tip: Wait {retryAfter} seconds or upgrade your Gemini API plan for higher limits.
+                    Tip: Wait {retryAfter} seconds or upgrade your Gemini API plan for higher limits.
                   </p>
                 )}
               </div>
@@ -521,21 +521,21 @@ export default function AdminBlogsPage() {
             <form onSubmit={handleSaveBlog} className="p-6 space-y-6">
               {/* Title with AI Generate Button */}
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">Title *</label>
+                <label className="block text-sm font-medium text-foreground mb-2">Title *</label>
                 <div className="flex gap-3">
                   <input
                     type="text"
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                     placeholder="Enter a topic or title for your blog..."
-                    className="flex-1 px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="flex-1 px-4 py-3 bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     required
                   />
                   <button
                     type="button"
                     onClick={handleGenerateWithAI}
                     disabled={generating || !formData.title.trim()}
-                    className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg font-semibold hover:from-purple-500 hover:to-pink-500 transition disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                    className="flex items-center gap-2 px-4 py-3 bg-primary   text-white rounded-lg font-semibold   transition disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
                   >
                     {generating ? (
                       <>
@@ -550,32 +550,32 @@ export default function AdminBlogsPage() {
                     )}
                   </button>
                 </div>
-                <p className="text-gray-500 text-xs mt-1">
+                <p className="text-muted-foreground text-xs mt-1">
                   Enter a topic and click "Generate with AI" to auto-fill title, excerpt, content, tags, and read time.
                 </p>
               </div>
 
               {/* Excerpt */}
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">Excerpt *</label>
+                <label className="block text-sm font-medium text-foreground mb-2">Excerpt *</label>
                 <textarea
                   value={formData.excerpt}
                   onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
                   rows={3}
                   placeholder="A short summary of your blog post..."
-                  className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full px-4 py-3 bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                   required
                 />
               </div>
 
               {/* Content */}
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">Content (HTML) *</label>
+                <label className="block text-sm font-medium text-foreground mb-2">Content (HTML) *</label>
                 <textarea
                   value={formData.content}
                   onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                   rows={12}
-                  className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white font-mono text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full px-4 py-3 bg-white border border-border rounded-lg text-foreground font-mono text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="<p>Your blog content here...</p>
 
 <h2>Subheading</h2>
@@ -587,29 +587,29 @@ export default function AdminBlogsPage() {
 </ul>"
                   required
                 />
-                <p className="text-gray-500 text-xs mt-1">Use HTML tags like &lt;p&gt;, &lt;h2&gt;, &lt;h3&gt;, &lt;ul&gt;, &lt;li&gt;, &lt;strong&gt; for formatting.</p>
+                <p className="text-muted-foreground text-xs mt-1">Use HTML tags like &lt;p&gt;, &lt;h2&gt;, &lt;h3&gt;, &lt;ul&gt;, &lt;li&gt;, &lt;strong&gt; for formatting.</p>
               </div>
 
               {/* Author Info */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">Author Name *</label>
+                  <label className="block text-sm font-medium text-foreground mb-2">Author Name *</label>
                   <input
                     type="text"
                     value={formData.author}
                     onChange={(e) => setFormData({ ...formData, author: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="w-full px-4 py-3 bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">Read Time *</label>
+                  <label className="block text-sm font-medium text-foreground mb-2">Read Time *</label>
                   <input
                     type="text"
                     value={formData.readTime}
                     onChange={(e) => setFormData({ ...formData, readTime: e.target.value })}
                     placeholder="e.g., 5 min read"
-                    className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="w-full px-4 py-3 bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     required
                   />
                 </div>
@@ -617,23 +617,23 @@ export default function AdminBlogsPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">Author Bio</label>
+                  <label className="block text-sm font-medium text-foreground mb-2">Author Bio</label>
                   <input
                     type="text"
                     value={formData.authorBio}
                     onChange={(e) => setFormData({ ...formData, authorBio: e.target.value })}
                     placeholder="Short bio about the author"
-                    className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="w-full px-4 py-3 bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">Author Image URL</label>
+                  <label className="block text-sm font-medium text-foreground mb-2">Author Image URL</label>
                   <input
                     type="url"
                     value={formData.authorImage}
                     onChange={(e) => setFormData({ ...formData, authorImage: e.target.value })}
                     placeholder="https://example.com/author.jpg"
-                    className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="w-full px-4 py-3 bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
               </div>
@@ -641,11 +641,11 @@ export default function AdminBlogsPage() {
               {/* Category & Image */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">Category *</label>
+                  <label className="block text-sm font-medium text-foreground mb-2">Category *</label>
                   <select
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="w-full px-4 py-3 bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     required
                   >
                     {categories.map((cat) => (
@@ -654,23 +654,24 @@ export default function AdminBlogsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">Cover Image URL *</label>
+                  <label className="block text-sm font-medium text-foreground mb-2">Cover Image URL *</label>
                   <input
                     type="url"
                     value={formData.imageUrl}
                     onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
                     placeholder="https://example.com/image.jpg"
-                    className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="w-full px-4 py-3 bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     required
                   />
+                  <div className="mt-2"><UploadButton multiple={false} onUploaded={([url]) => setFormData(f => ({ ...f, imageUrl: url }))}>Upload picture</UploadButton></div>
                 </div>
               </div>
 
               {/* Image Preview */}
               {formData.imageUrl && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">Image Preview</label>
-                  <div className="relative w-full h-48 rounded-lg border border-gray-600 overflow-hidden">
+                  <label className="block text-sm font-medium text-foreground mb-2">Image Preview</label>
+                  <div className="relative w-full h-48 rounded-lg border border-border overflow-hidden">
                     <Image
                       src={formData.imageUrl}
                       alt="Preview"
@@ -683,13 +684,13 @@ export default function AdminBlogsPage() {
 
               {/* Tags */}
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">Tags (comma separated)</label>
+                <label className="block text-sm font-medium text-foreground mb-2">Tags (comma separated)</label>
                 <input
                   type="text"
                   value={formData.tags}
                   onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
                   placeholder="e.g., Tips, Fragrance, Guide"
-                  className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full px-4 py-3 bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
@@ -700,18 +701,18 @@ export default function AdminBlogsPage() {
                     type="checkbox"
                     checked={formData.status === "published"}
                     onChange={(e) => setFormData({ ...formData, status: e.target.checked ? "published" : "draft" })}
-                    className="w-5 h-5 rounded bg-gray-700 border-gray-600 text-amber-500 focus:ring-amber-500"
+                    className="w-5 h-5 rounded bg-muted border-border text-amber-800 focus:ring-primary"
                   />
-                  <span className="text-gray-300">Publish immediately</span>
+                  <span className="text-foreground">Publish immediately</span>
                 </label>
                 <label className="flex items-center gap-3 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={formData.featured}
                     onChange={(e) => setFormData({ ...formData, featured: e.target.checked })}
-                    className="w-5 h-5 rounded bg-gray-700 border-gray-600 text-amber-500 focus:ring-amber-500"
+                    className="w-5 h-5 rounded bg-muted border-border text-amber-800 focus:ring-primary"
                   />
-                  <span className="text-gray-300">Featured post</span>
+                  <span className="text-foreground">Featured post</span>
                 </label>
               </div>
 
@@ -720,14 +721,14 @@ export default function AdminBlogsPage() {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="flex-1 px-6 py-3 bg-gray-700 text-white rounded-lg font-semibold hover:bg-gray-600 transition"
+                  className="flex-1 px-6 py-3 bg-muted text-foreground rounded-lg font-semibold hover:bg-secondary transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving || generating}
-                  className="flex-1 px-6 py-3 bg-amber-500 text-black rounded-lg font-semibold hover:bg-amber-400 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 px-6 py-3 bg-primary text-white rounded-lg font-semibold hover:bg-primary/90 transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {saving ? "Saving..." : modalMode === "add" ? "Create Blog" : "Update Blog"}
                 </button>

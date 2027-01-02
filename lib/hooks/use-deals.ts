@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "firebase/firestore"
 import { db } from "@/lib/firebase"
+import { refreshSite } from "@/lib/admin/refresh"
 import type { Deal } from "@/lib/types"
 
 export function useDeals(initialDeals?: Deal[]) {
@@ -40,6 +41,7 @@ export function useDeals(initialDeals?: Deal[]) {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       })
+      void refreshSite("deals")
 
       return { success: true, id: docRef.id }
     } catch (err: any) {
@@ -54,6 +56,7 @@ export function useDeals(initialDeals?: Deal[]) {
         ...dealData,
         updatedAt: serverTimestamp(),
       })
+      void refreshSite("deals")
 
       return { success: true }
     } catch (err: any) {
@@ -65,6 +68,7 @@ export function useDeals(initialDeals?: Deal[]) {
   const deleteDeal = async (dealId: string) => {
     try {
       await deleteDoc(doc(db, "deals", dealId))
+      void refreshSite("deals")
       return { success: true }
     } catch (err: any) {
       console.error("Error deleting deal:", err)
@@ -78,6 +82,7 @@ export function useDeals(initialDeals?: Deal[]) {
         isActive,
         updatedAt: serverTimestamp(),
       })
+      void refreshSite("deals")
 
       return { success: true }
     } catch (err: any) {

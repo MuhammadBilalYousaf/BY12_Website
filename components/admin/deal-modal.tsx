@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { Plus, Star, Trash2, X } from "lucide-react"
+import { ImageUpload, UploadButton } from "@/components/admin/image-upload"
 import type { Deal } from "@/lib/types"
 
 interface DealModalFormData {
@@ -9,6 +10,7 @@ interface DealModalFormData {
   description: string
   includedItems: string[]
   images: string[]
+  cover: string
   originalPrice: number
   dealPrice: number
   badge: string
@@ -34,6 +36,7 @@ const defaultFormData: DealModalFormData = {
   description: "",
   includedItems: [],
   images: [],
+  cover: "",
   originalPrice: 0,
   dealPrice: 0,
   badge: "",
@@ -74,6 +77,7 @@ export default function DealModal({ isOpen, onClose, onSave, deal, mode }: DealM
           ? deal.includedItems.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
           : [],
         images: existingImages,
+        cover: deal.cover || "",
         originalPrice: deal.originalPrice,
         dealPrice: deal.dealPrice,
         badge: deal.badge || "",
@@ -151,7 +155,7 @@ export default function DealModal({ isOpen, onClose, onSave, deal, mode }: DealM
       return
     }
 
-    if (formData.images.length === 0) {
+    if (!formData.images.length && !formData.cover) {
       setError("Please add at least one deal image URL")
       return
     }
@@ -170,8 +174,9 @@ export default function DealModal({ isOpen, onClose, onSave, deal, mode }: DealM
       title: formData.title.trim(),
       description: formData.description.trim(),
       includedItems: formData.includedItems.map((item) => item.trim()).filter((item) => item.length > 0),
-      imageUrl: formData.images[0],
+      imageUrl: formData.images[0] || formData.cover,
       images: formData.images,
+      cover: formData.cover,
       originalPrice: Number(formData.originalPrice),
       dealPrice: Number(formData.dealPrice),
       badge: formData.badge.trim() || "",
@@ -200,48 +205,48 @@ export default function DealModal({ isOpen, onClose, onSave, deal, mode }: DealM
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-slate-800 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-6 border-b border-slate-700">
-          <h2 className="text-2xl font-bold text-white">
+      <div className="bg-card rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between p-6 border-b border-border">
+          <h2 className="text-2xl font-bold text-foreground">
             {mode === "add" ? "Add New Deal" : "Edit Deal"}
           </h2>
-          <button onClick={onClose} className="p-2 text-gray-400 hover:text-white transition">
+          <button onClick={onClose} className="p-2 text-muted-foreground hover:text-foreground transition">
             <X size={24} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="bg-red-500/10 border border-red-500/50 rounded-lg p-4 text-red-200">
+            <div className="bg-red-500/10 border border-red-500/50 rounded-lg p-4 text-red-700">
               {error}
             </div>
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-gray-300 mb-2">Deal Title *</label>
+              <label className="block text-sm font-semibold text-foreground mb-2">Deal Title *</label>
               <input
                 type="text"
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 required
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-gray-300 mb-2">Description *</label>
+              <label className="block text-sm font-semibold text-foreground mb-2">Description *</label>
               <textarea
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 rows={4}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 required
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-gray-300 mb-2">What is included (Optional)</label>
+              <label className="block text-sm font-semibold text-foreground mb-2">What is included (Optional)</label>
 
               <div className="flex gap-2 mb-3">
                 <input
@@ -254,13 +259,13 @@ export default function DealModal({ isOpen, onClose, onSave, deal, mode }: DealM
                       handleAddIncludedItem()
                     }
                   }}
-                  className="flex-1 px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  className="flex-1 px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Example: Ravla by BY12 - 50ml"
                 />
                 <button
                   type="button"
                   onClick={handleAddIncludedItem}
-                  className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition text-sm font-medium flex items-center gap-1"
+                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition text-sm font-medium flex items-center gap-1"
                 >
                   <Plus size={16} /> Add
                 </button>
@@ -271,13 +276,13 @@ export default function DealModal({ isOpen, onClose, onSave, deal, mode }: DealM
                   {formData.includedItems.map((item, index) => (
                     <div
                       key={`${item}-${index}`}
-                      className="flex items-center justify-between gap-2 px-3 py-2 bg-slate-700/50 border border-slate-600 rounded-lg"
+                      className="flex items-center justify-between gap-2 px-3 py-2 bg-muted border border-border rounded-lg"
                     >
-                      <p className="text-sm text-gray-200 min-w-0 flex-1 truncate">{item}</p>
+                      <p className="text-sm text-foreground min-w-0 flex-1 truncate">{item}</p>
                       <button
                         type="button"
                         onClick={() => handleRemoveIncludedItem(index)}
-                        className="p-1.5 text-red-400 hover:bg-red-500/10 rounded transition"
+                        className="p-1.5 text-red-700 hover:bg-red-500/10 rounded transition"
                         title="Remove item"
                       >
                         <Trash2 size={14} />
@@ -289,7 +294,11 @@ export default function DealModal({ isOpen, onClose, onSave, deal, mode }: DealM
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-gray-300 mb-2">Image URL *</label>
+              <ImageUpload label="Website photo" hint="Shown on the set page and cards. Use a wide or 4:5 picture of everything in the set." value={formData.cover} onChange={cover => setFormData(f => ({ ...f, cover }))} />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-sm font-semibold text-foreground mb-2">Other pictures</label>
 
               <div className="flex gap-2 mb-3">
                 <input
@@ -302,33 +311,35 @@ export default function DealModal({ isOpen, onClose, onSave, deal, mode }: DealM
                       handleAddImageUrl()
                     }
                   }}
-                  className="flex-1 px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  className="flex-1 px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Paste image URL and click Add..."
                 />
                 <button
                   type="button"
                   onClick={handleAddImageUrl}
-                  className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition text-sm font-medium flex items-center gap-1"
+                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition text-sm font-medium flex items-center gap-1"
                 >
                   <Plus size={16} /> Add
                 </button>
               </div>
+
+              <div className="mb-3"><UploadButton onUploaded={urls => setFormData(f => ({ ...f, images: [...f.images, ...urls] }))} /></div>
 
               {formData.images.length > 0 && (
                 <div className="space-y-2">
                   {formData.images.map((url, index) => (
                     <div
                       key={`${url}-${index}`}
-                      className="flex items-center justify-between gap-2 px-3 py-2 bg-slate-700/50 border border-slate-600 rounded-lg"
+                      className="flex items-center justify-between gap-2 px-3 py-2 bg-muted border border-border rounded-lg"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs text-gray-300 truncate">{url}</p>
-                        {index === 0 && <p className="text-[11px] text-purple-300">Primary image</p>}
+                        <p className="text-xs text-foreground truncate">{url}</p>
+                        {index === 0 && <p className="text-[11px] text-primary">Primary image</p>}
                       </div>
                       <button
                         type="button"
                         onClick={() => handleRemoveImage(index)}
-                        className="p-1.5 text-red-400 hover:bg-red-500/10 rounded transition"
+                        className="p-1.5 text-red-700 hover:bg-red-500/10 rounded transition"
                         title="Remove image"
                       >
                         <Trash2 size={14} />
@@ -340,56 +351,56 @@ export default function DealModal({ isOpen, onClose, onSave, deal, mode }: DealM
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">Original Price *</label>
+              <label className="block text-sm font-semibold text-foreground mb-2">Original Price *</label>
               <input
                 type="number"
                 min={1}
                 value={formData.originalPrice}
                 onChange={(e) => setFormData({ ...formData, originalPrice: Number(e.target.value) })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">Deal Price *</label>
+              <label className="block text-sm font-semibold text-foreground mb-2">Deal Price *</label>
               <input
                 type="number"
                 min={1}
                 value={formData.dealPrice}
                 onChange={(e) => setFormData({ ...formData, dealPrice: Number(e.target.value) })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">Badge (Optional)</label>
+              <label className="block text-sm font-semibold text-foreground mb-2">Badge (Optional)</label>
               <input
                 type="text"
                 placeholder="Hot Deal"
                 value={formData.badge}
                 onChange={(e) => setFormData({ ...formData, badge: e.target.value })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">End Date (Optional)</label>
+              <label className="block text-sm font-semibold text-foreground mb-2">End Date (Optional)</label>
               <input
                 type="date"
                 value={formData.endDate}
                 onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">Status</label>
+              <label className="block text-sm font-semibold text-foreground mb-2">Status</label>
               <select
                 value={formData.isActive ? "active" : "inactive"}
                 onChange={(e) => setFormData({ ...formData, isActive: e.target.value === "active" })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
@@ -397,79 +408,79 @@ export default function DealModal({ isOpen, onClose, onSave, deal, mode }: DealM
             </div>
 
             {/* SEO Section Divider */}
-            <div className="md:col-span-2 pt-4 border-t border-slate-600">
-              <h3 className="text-sm font-semibold text-gray-300 mb-4">SEO & Metadata (Optional)</h3>
+            <div className="md:col-span-2 pt-4 border-t border-border">
+              <h3 className="text-sm font-semibold text-foreground mb-4">SEO & Metadata (Optional)</h3>
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-gray-300 mb-2">Meta Title</label>
+              <label className="block text-sm font-semibold text-foreground mb-2">Meta Title</label>
               <input
                 type="text"
                 value={formData.metaTitle}
                 onChange={(e) => setFormData({ ...formData, metaTitle: e.target.value })}
                 placeholder="e.g., Summer Fragrance Sale - 50% Off"
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 maxLength={60}
               />
-              <p className="text-xs text-gray-400 mt-1">{formData.metaTitle.length}/60 characters</p>
+              <p className="text-xs text-muted-foreground mt-1">{formData.metaTitle.length}/60 characters</p>
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-gray-300 mb-2">Meta Description</label>
+              <label className="block text-sm font-semibold text-foreground mb-2">Meta Description</label>
               <textarea
                 value={formData.metaDescription}
                 onChange={(e) => setFormData({ ...formData, metaDescription: e.target.value })}
                 placeholder="e.g., Discover our exclusive fragrance deals. Get premium perfumes at unbeatable prices."
                 rows={3}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 maxLength={160}
               />
-              <p className="text-xs text-gray-400 mt-1">{formData.metaDescription.length}/160 characters</p>
+              <p className="text-xs text-muted-foreground mt-1">{formData.metaDescription.length}/160 characters</p>
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-gray-300 mb-2">Keywords</label>
+              <label className="block text-sm font-semibold text-foreground mb-2">Keywords</label>
               <input
                 type="text"
                 value={formData.keywords}
                 onChange={(e) => setFormData({ ...formData, keywords: e.target.value })}
                 placeholder="e.g., fragrance sale, perfume discount, summer deals"
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               />
-              <p className="text-xs text-gray-400 mt-1">Comma-separated keywords for search engines</p>
+              <p className="text-xs text-muted-foreground mt-1">Comma-separated keywords for search engines</p>
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-gray-300 mb-2">Image Alt Text</label>
+              <label className="block text-sm font-semibold text-foreground mb-2">Image Alt Text</label>
               <input
                 type="text"
                 value={formData.altText}
                 onChange={(e) => setFormData({ ...formData, altText: e.target.value })}
                 placeholder="e.g., Premium fragrances on sale"
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               />
-              <p className="text-xs text-gray-400 mt-1">Describes the main deal image for accessibility and SEO</p>
+              <p className="text-xs text-muted-foreground mt-1">Describes the main deal image for accessibility and SEO</p>
             </div>
 
             <div className="md:col-span-2">
-              <div className="flex items-center justify-between p-4 bg-slate-700 rounded-lg border border-slate-600">
+              <div className="flex items-center justify-between p-4 bg-muted rounded-lg border border-border">
                 <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-lg ${formData.featured ? "bg-yellow-500/20" : "bg-slate-600"}`}>
+                  <div className={`p-2 rounded-lg ${formData.featured ? "bg-yellow-500/20" : "bg-secondary"}`}>
                     <Star
                       size={20}
-                      className={formData.featured ? "text-yellow-400 fill-yellow-400" : "text-gray-400"}
+                      className={formData.featured ? "text-yellow-800 fill-yellow-400" : "text-muted-foreground"}
                     />
                   </div>
                   <div>
-                    <p className="text-white font-semibold">Featured Deal</p>
-                    <p className="text-sm text-gray-400">Display this deal in highlighted sections</p>
+                    <p className="text-foreground font-semibold">Featured Deal</p>
+                    <p className="text-sm text-muted-foreground">Display this deal in highlighted sections</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setFormData({ ...formData, featured: !formData.featured })}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    formData.featured ? "bg-purple-600" : "bg-slate-600"
+                    formData.featured ? "bg-primary" : "bg-secondary"
                   }`}
                 >
                   <span
@@ -486,7 +497,7 @@ export default function DealModal({ isOpen, onClose, onSave, deal, mode }: DealM
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition"
+              className="px-6 py-2 bg-muted text-foreground rounded-lg hover:bg-secondary transition"
               disabled={isSaving}
             >
               Cancel
@@ -494,7 +505,7 @@ export default function DealModal({ isOpen, onClose, onSave, deal, mode }: DealM
             <button
               type="submit"
               disabled={isSaving}
-              className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition disabled:opacity-50"
+              className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition disabled:opacity-50"
             >
               {isSaving ? "Saving..." : mode === "add" ? "Add Deal" : "Save Changes"}
             </button>

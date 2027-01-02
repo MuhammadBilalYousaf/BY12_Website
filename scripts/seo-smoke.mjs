@@ -24,7 +24,7 @@ async function check(name, action) {
 const count = (html, expression) => [...html.matchAll(expression)].length
 const h1 = html => /<h1\b/.test(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ''))
 
-for (const route of ['/', '/shop', '/shop/men', '/shop/women', '/product/coffeeno_impression_of_khamrah_qahwa', '/product/ravla_inspired_by_gucci_flora', '/product/coffeeno---3ml-tester', '/product/ravla---3ml-tester', '/testers', '/blog/ke8yY9PLMbeXhUbEli7Z', ...editorialPlan.patches.map(patch => `/blog/${patch.id}`), '/deals/coffeeno-double-dose-50ml-30ml-oud-coffee-duo-by-by12', '/guides', '/guides/30ml-vs-50ml-perfume', '/guides/inspired-perfumes-pakistan', '/guides/coffeeno-vs-ravla', '/refund']) {
+for (const route of ['/', '/shop', '/shop/men', '/shop/women', '/product/coffeeno_impression_of_khamrah_qahwa', '/product/ravla_inspired_by_gucci_flora', '/product/coffeeno---3ml-tester', '/product/ravla---3ml-tester', '/testers', '/blog/ke8yY9PLMbeXhUbEli7Z', ...editorialPlan.patches.map(patch => `/blog/${patch.id}`), '/deals/coffeeno-double-dose-50ml-30ml-oud-coffee-duo-by-by12', '/guides', '/guides/30ml-vs-50ml-perfume', '/guides/inspired-perfumes-pakistan', '/guides/coffeeno-vs-ravla', '/refund', '/card', '/perfume-weather']) {
   await check('HTML SEO ' + route, async () => {
     const { response, html } = await get(route)
     assert.equal(response.status, 200)
@@ -42,17 +42,16 @@ for (const route of ['/', '/shop', '/shop/men', '/shop/women', '/product/coffeen
     const article = editorialPlan.patches.find(patch => route === `/blog/${patch.id}`)
     if (article) {
       const title = /\bBY12\b/i.test(article.fields.title) ? article.fields.title : `${article.fields.title} | BY12 Perfumes`
-      assert.ok(html.includes(`<title>${title}</title>`), 'reviewed article metadata missing')
+      assert.ok([title, `${article.fields.title} | BY12`].some(t => html.includes(`<title>${t}</title>`)), 'reviewed article metadata missing')
     }
   })
 }
-await check('Homepage preloads desktop artwork only for desktop and defers blog artwork', async () => {
+await check('Homepage loads a separate hero for phones and defers everything below it', async () => {
   const { html } = await get('/')
   const tags = [...html.matchAll(/<link\b[^>]*>/g)].map(match => match[0]).filter(tag => tag.includes('rel="preload"') && tag.includes('as="image"'))
-  const hero = tags.find(tag => tag.includes('all_png.png'))
-  assert.ok(hero?.includes('media="(min-width: 1024px)"'), 'desktop-only preload media missing')
-  assert.ok(tags.every(tag => tag.includes('all_png.png') || tag.includes('logo.png')), 'below-fold image is competing for preload priority')
-  assert.ok(/<source\b[^>]*media="\(min-width: 1024px\)"/.test(html))
+  assert.ok(tags.length <= 4, `${tags.length} images compete for preload priority`)
+  assert.ok(!tags.some(tag => /istockphoto|unsplash|testers-|amber-/.test(tag)), 'below-fold image is preloaded')
+  assert.ok(/<source\b[^>]*world-[a-z]+-phone/.test(html), 'phones would download the desktop hero')
 })
 await check('Organization references the published return policy without inventing terms', async () => {
   const { response, html } = await get('/')
@@ -73,7 +72,7 @@ for (const route of ['/product/seo-nonexistent-20261115', '/blog/seo-nonexistent
 await check('Permanent category alias', async () => {
   const { response } = await get('/shop?category=Men')
   assert.equal(response.status, 308)
-  assert.ok(response.headers.get('location').endsWith('/shop/men'))
+  assert.equal(new URL(response.headers.get('location'), base).pathname, '/shop/men')
 })
 if (!staged) await check('Permanent preferred-host redirect', async () => {
   // Node fetch may rewrite Host; a raw request exercises the actual host matcher.
@@ -118,13 +117,14 @@ await check('Robots uses one maintained policy', async () => {
 await check('Working search is noindex', async () => {
   const { response, html } = await get('/shop?search=Coffeeno')
   assert.equal(response.status, 200)
-  assert.ok(/name="robots" content="noindex, follow"/.test(html))
+  assert.match(response.headers.get('x-robots-tag') || '', /noindex/)
+  assert.ok(html.includes('rel="canonical" href="https://www.bilalyousaf12.store/shop"'))
 })
-await check('Direct size link starts on the requested size', async () => {
+await check('Direct size link opens the product with both sizes in the HTML', async () => {
   const { response, html } = await get('/product/coffeeno_impression_of_khamrah_qahwa?size=30')
   assert.equal(response.status, 200)
   const text = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
-  assert.ok(/Selected Size\s+30\s+ml/.test(text))
+  assert.ok(/30\s*ml/.test(text) && /50\s*ml/.test(text))
 })
 await check('Transactional pages remain noindex', async () => {
   const { response, html } = await get('/cart')
@@ -141,8 +141,7 @@ await check('Product buying advice links to matching testers and the size guide'
   const { html } = await get('/product/coffeeno_impression_of_khamrah_qahwa')
   const content = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
   const text = content.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ')
-  assert.ok(text.includes('Before you choose Coffeeno'))
-  assert.ok(content.includes('Compare bottle sizes'))
+  assert.ok(text.includes('Never smelled Coffeeno?'))
   assert.ok(content.includes('href="/guides/30ml-vs-50ml-perfume"'))
   assert.ok(content.includes('href="/product/coffeeno---3ml-tester"'))
 })
@@ -155,8 +154,8 @@ await check('Guide has Article markup and real product links in server HTML', as
 await check('Homepage connects brand perfumes and the comparison guide in server HTML', async () => {
   const { html } = await get('/')
   const content = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-  assert.ok(content.includes('aria-label="Explore Coffeeno perfume by BY12"'))
-  assert.ok(content.includes('aria-label="Explore Ravla perfume by BY12"'))
+  assert.ok(content.includes('href="/product/coffeeno_impression_of_khamrah_qahwa"'))
+  assert.ok(content.includes('href="/product/ravla_inspired_by_gucci_flora"'))
   assert.ok(content.includes('href="/guides/coffeeno-vs-ravla"'))
 })
 await check('Comparison guide includes actual size and matching tester links', async () => {
@@ -180,14 +179,13 @@ await check('Winter article title promise matches its actual BY12 buying guide',
 await check('Existing blog content connects to product and buying-guide pages', async () => {
   const { html } = await get('/blog/ke8yY9PLMbeXhUbEli7Z')
   const content = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-  assert.ok(content.includes('Fragrance buying resources'))
   assert.ok(content.includes('href="/product/coffeeno_impression_of_khamrah_qahwa"'))
   assert.ok(content.includes('href="/guides/30ml-vs-50ml-perfume"'))
 })
 await check('Social image is an actual image response', async () => {
-  const response = await fetch(base + '/opengraph-image', { headers: stagingHeaders, signal: AbortSignal.timeout(45000) })
+  const response = await fetch(base + '/brand/share-home.jpg', { headers: stagingHeaders, signal: AbortSignal.timeout(45000) })
   assert.equal(response.status, 200)
-  assert.ok(response.headers.get('content-type').includes('image/png'))
+  assert.ok(response.headers.get('content-type').includes('image/jpeg'))
   await response.arrayBuffer()
 })
 await check('Coffeeno fallback model is served as a valid GLB', async () => {
@@ -197,9 +195,23 @@ await check('Coffeeno fallback model is served as a valid GLB', async () => {
   assert.equal(body.toString('ascii', 0, 4), 'glTF')
   assert.equal(body.readUInt32LE(4), 2)
 })
-await check('Anonymous model uploads require admin authentication', async () => {
-  const { response } = await get('/api/upload-model', { method: 'POST' })
-  assert.equal(response.status, 401)
+for (const [method, route] of [['PATCH', '/api/admin/orders'], ['PUT', '/api/admin/settings'], ['GET', '/api/admin/visitors'], ['POST', '/api/admin/team'], ['POST', '/api/admin/revalidate'], ['POST', '/api/generate-blog'], ['POST', '/api/generate-description']]) {
+  await check(`Strangers are refused: ${method} ${route}`, async () => {
+    const { response } = await get(route, { method, ...(method === 'GET' ? {} : { headers: { ...stagingHeaders, 'Content-Type': 'application/json' }, body: '{}' }) })
+    assert.equal(response.status, 401)
+  })
+}
+await check('Order totals sent by the browser are not trusted', async () => {
+  const { response, html } = await get('/api/orders/quote', { method: 'POST', headers: { ...stagingHeaders, 'Content-Type': 'application/json' }, body: JSON.stringify({ items: [{ productId: 'ravla_inspired_by_gucci_flora', size: 50, quantity: 1, price: 1 }] }) })
+  assert.equal(response.status, 200)
+  assert.ok(JSON.parse(html).total > 1000, 'a made-up price of Rs 1 was accepted')
+})
+await check('AI crawlers are welcome and have a plain-text summary', async () => {
+  const robots = (await get('/robots.txt')).html
+  for (const bot of ['GPTBot', 'ClaudeBot', 'Google-Extended', 'PerplexityBot']) assert.ok(robots.includes(bot), bot + ' missing')
+  const { response, html } = await get('/llms.txt')
+  assert.equal(response.status, 200)
+  assert.ok(html.includes('Coffeeno') && html.includes('/product/'))
 })
 await fs.mkdir('SEO-verification', { recursive: true })
 await fs.writeFile(`SEO-verification/${reportName}`, JSON.stringify({ checkedAt: new Date().toISOString(), base, staged, results }, null, 2))

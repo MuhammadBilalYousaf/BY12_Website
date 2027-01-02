@@ -1,0 +1,52 @@
+rules_version = '2';
+
+// BY12 store. Publish this AFTER the new website is live: the old website writes orders
+// straight from the browser, which these rules stop on purpose.
+// The website's own server uses the Firebase Admin SDK, which these rules do not limit.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function owns(uid) { return signedIn() && request.auth.uid == uid; }
+    function isAdmin() {
+      let me = /databases/$(database)/documents/admins/$(request.auth.uid);
+      return signedIn() && exists(me)
+        && get(me).data.role == 'admin'
+        && get(me).data.get('isActive', true) == true;
+    }
+
+    // Shop content: anyone reads, admins write.
+    match /products/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /deals/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /blogs/{id} {
+      allow read: if isAdmin() || resource.data.status == 'published';
+      allow write: if isAdmin();
+    }
+
+    // Each customer sees only their own account, bag and saved perfumes.
+    match /users/{uid} {
+      allow read, delete: if owns(uid) || isAdmin();
+      allow create, update: if isAdmin()
+        || (owns(uid) && !request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasAny(['isAdmin', 'admin'])
+            && request.resource.data.get('role', 'customer') == 'customer');
+    }
+    match /carts/{uid} { allow read, write: if owns(uid) || isAdmin(); }
+    match /wishlists/{uid} { allow read, write: if owns(uid) || isAdmin(); }
+
+    // Private records: created by the server, read and managed by admins.
+    match /orders/{id} { allow read, update, delete: if isAdmin(); }
+    match /coupons/{id} { allow read, write: if isAdmin(); }
+    match /productReviews/{id} { allow read, write: if isAdmin(); }
+    match /testimonials/{id} { allow read, write: if isAdmin(); }
+    match /contactMessages/{id} { allow read, write: if isAdmin(); }
+    match /newsletterSubscribers/{id} { allow read, write: if isAdmin(); }
+    match /testerRequests/{id} { allow read, write: if isAdmin(); }
+    match /customerInteractions/{document=**} { allow read, write: if isAdmin(); }
+    match /visitorProfiles/{id} { allow read, write: if isAdmin(); }
+
+    // An admin may read their own entry so the panel can open. Nobody writes here from a browser.
+    match /admins/{uid} { allow read: if owns(uid); allow write: if false; }
+
+    // settings, rateLimits and anything else: server only.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

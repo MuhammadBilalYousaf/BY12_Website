@@ -100,24 +100,24 @@ export default function RichTextEditor({ value, onChange, placeholder, rows = 4 
       type="button"
       onClick={onClick}
       title={title}
-      className={`p-2 rounded hover:bg-slate-600 transition ${active ? 'bg-slate-600 text-purple-400' : 'text-gray-300'}`}
+      className={`p-2 rounded hover:bg-secondary transition ${active ? 'bg-secondary text-primary' : 'text-foreground'}`}
     >
       {children}
     </button>
   )
 
-  const Divider = () => <div className="w-px h-6 bg-slate-600 mx-1" />
+  const Divider = () => <div className="w-px h-6 bg-secondary mx-1" />
 
   return (
-    <div className="border border-slate-600 rounded-lg overflow-hidden bg-slate-700">
+    <div className="border border-border rounded-lg overflow-hidden bg-muted">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-1 p-2 border-b border-slate-600 bg-slate-800">
+      <div className="flex flex-wrap items-center gap-1 p-2 border-b border-border bg-card">
         {/* Font Size Dropdown */}
         <div className="relative">
           <button
             type="button"
             onClick={() => setShowFontSizeDropdown(!showFontSizeDropdown)}
-            className="flex items-center gap-1 px-3 py-1.5 rounded hover:bg-slate-600 transition text-gray-300 text-sm min-w-[100px] justify-between"
+            className="flex items-center gap-1 px-3 py-1.5 rounded hover:bg-secondary transition text-foreground text-sm min-w-[100px] justify-between"
             title="Font Size"
           >
             <span>{currentFontSize}</span>
@@ -125,14 +125,14 @@ export default function RichTextEditor({ value, onChange, placeholder, rows = 4 
           </button>
           
           {showFontSizeDropdown && (
-            <div className="absolute top-full left-0 mt-1 bg-slate-700 border border-slate-600 rounded-lg shadow-lg z-10 min-w-[120px] py-1">
+            <div className="absolute top-full left-0 mt-1 bg-muted border border-border rounded-lg shadow-lg z-10 min-w-[120px] py-1">
               {FONT_SIZES.map((size) => (
                 <button
                   key={size.value}
                   type="button"
                   onClick={() => handleFontSize(size)}
-                  className={`w-full text-left px-3 py-1.5 text-sm hover:bg-slate-600 transition ${
-                    currentFontSize === size.label ? 'text-purple-400 bg-slate-600' : 'text-gray-300'
+                  className={`w-full text-left px-3 py-1.5 text-sm hover:bg-secondary transition ${
+                    currentFontSize === size.label ? 'text-primary bg-secondary' : 'text-foreground'
                   }`}
                 >
                   {size.label}
@@ -204,25 +204,25 @@ export default function RichTextEditor({ value, onChange, placeholder, rows = 4 
 
       {/* Link Input */}
       {showLinkInput && (
-        <div className="flex items-center gap-2 p-2 border-b border-slate-600 bg-slate-750">
+        <div className="flex items-center gap-2 p-2 border-b border-border bg-secondary">
           <input
             type="url"
             value={linkUrl}
             onChange={(e) => setLinkUrl(e.target.value)}
             placeholder="Enter URL..."
-            className="flex-1 px-3 py-1 text-sm bg-slate-700 border border-slate-600 rounded text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+            className="flex-1 px-3 py-1 text-sm bg-muted border border-border rounded text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
           />
           <button
             type="button"
             onClick={handleLink}
-            className="px-3 py-1 text-sm bg-purple-600 text-white rounded hover:bg-purple-700 transition"
+            className="px-3 py-1 text-sm bg-primary text-white rounded hover:bg-primary/90 transition"
           >
             Insert
           </button>
           <button
             type="button"
             onClick={() => setShowLinkInput(false)}
-            className="px-3 py-1 text-sm bg-slate-600 text-white rounded hover:bg-slate-500 transition"
+            className="px-3 py-1 text-sm bg-secondary text-foreground rounded hover:bg-secondary transition"
           >
             Cancel
           </button>
@@ -236,15 +236,15 @@ export default function RichTextEditor({ value, onChange, placeholder, rows = 4 
         onInput={handleInput}
         onPaste={handlePaste}
         dir="ltr"
-        className="w-full px-4 py-3 text-white focus:outline-none overflow-y-auto prose prose-invert prose-sm max-w-none text-left"
+        className="w-full px-4 py-3 text-foreground focus:outline-none overflow-y-auto prose prose-sm max-w-none text-left"
         style={{ minHeight: `${rows * 1.5}rem`, direction: "ltr", unicodeBidi: "plaintext" }}
         data-placeholder={placeholder}
         suppressContentEditableWarning={true}
       />
 
       {/* Formatting Help */}
-      <div className="px-3 py-2 border-t border-slate-600 bg-slate-800">
-        <p className="text-xs text-gray-400">
+      <div className="px-3 py-2 border-t border-border bg-card">
+        <p className="text-xs text-muted-foreground">
           <span className="font-medium">Formatting:</span> **bold**, *italic*, __underline__, `code`, # Heading, • List, [link](url)
         </p>
       </div>

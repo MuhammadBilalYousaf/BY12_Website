@@ -2,10 +2,9 @@
 
 import React, { createContext, useContext, useState, useEffect } from "react"
 import { useAuth } from "./auth-context"
-import { doc, setDoc, getDoc, updateDoc, arrayUnion, arrayRemove } from "firebase/firestore"
+import { doc, setDoc, getDoc } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import type { Product } from "@/lib/types"
-import { applyOffer } from "@/lib/new-year-offer"
 
 interface WishlistContextType {
   wishlist: Product[]
@@ -16,6 +15,9 @@ interface WishlistContextType {
   clearWishlist: () => Promise<void>
   wishlistCount: number
 }
+
+// Firestore refuses undefined values, so they are dropped first.
+const save = (uid: string, items: Product[]) => setDoc(doc(db, "wishlists", uid), { userId: uid, items: JSON.parse(JSON.stringify(items)), updatedAt: new Date() })
 
 const WishlistContext = createContext<WishlistContextType | undefined>(undefined)
 
@@ -30,17 +32,15 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(true)
       try {
         if (user) {
-          // Clear localStorage wishlist when user signs in (separate from guest wishlist)
+          const guest: Product[] = JSON.parse(localStorage.getItem("wishlist") || "[]")
           localStorage.removeItem("wishlist")
-          
+
           // Load from Firestore for authenticated users only
           const wishlistDoc = await getDoc(doc(db, "wishlists", user.id))
-          if (wishlistDoc.exists()) {
-            setWishlist(wishlistDoc.data().items || [])
-          } else {
-            // No wishlist exists yet for this user, initialize empty
-            setWishlist([])
-          }
+          const saved: Product[] = wishlistDoc.data()?.items || []
+          const merged = [...saved, ...guest.filter(g => !saved.some(s => s.id === g.id))]
+          setWishlist(merged)
+          if (merged.length > saved.length) await save(user.id, merged)
         } else {
           // Load from localStorage for guests
           const localWishlist = localStorage.getItem("wishlist")
@@ -67,8 +67,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
     }
   }, [wishlist, user])
 
-  const addItem = async (listedProduct: Product) => {
-    const product = applyOffer(listedProduct, false) // save normal prices only
+  const addItem = async (product: Product) => {
     try {
       // Check if product already exists in wishlist
       if (wishlist.some(item => item.id === product.id)) {
@@ -79,22 +78,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
       setWishlist(newWishlist)
 
       if (user) {
-        // Save to Firestore for authenticated users
-        const wishlistRef = doc(db, "wishlists", user.id)
-        const wishlistDoc = await getDoc(wishlistRef)
-
-        if (wishlistDoc.exists()) {
-          await updateDoc(wishlistRef, {
-            items: arrayUnion(product),
-            updatedAt: new Date(),
-          })
-        } else {
-          await setDoc(wishlistRef, {
-            userId: user.id,
-            items: [product],
-            updatedAt: new Date(),
-          })
-        }
+        await save(user.id, newWishlist)
       } else {
         // Save to localStorage for guest users
         localStorage.setItem("wishlist", JSON.stringify(newWishlist))
@@ -110,14 +94,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
       setWishlist(newWishlist)
 
       if (user) {
-        // Remove from Firestore
-        const productToRemove = wishlist.find((item) => item.id === productId)
-        if (productToRemove) {
-          await updateDoc(doc(db, "wishlists", user.id), {
-            items: arrayRemove(productToRemove),
-            updatedAt: new Date(),
-          })
-        }
+        await save(user.id, newWishlist)
       } else {
         // Update localStorage for guest users
         localStorage.setItem("wishlist", JSON.stringify(newWishlist))
@@ -136,10 +113,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
       setWishlist([])
 
       if (user) {
-        await updateDoc(doc(db, "wishlists", user.id), {
-          items: [],
-          updatedAt: new Date(),
-        })
+        await save(user.id, [])
       } else {
         localStorage.removeItem("wishlist")
       }

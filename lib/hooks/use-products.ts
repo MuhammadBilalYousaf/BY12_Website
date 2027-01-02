@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react"
 import { collection, query, onSnapshot, updateDoc, deleteDoc, doc, serverTimestamp, orderBy, getDocs, setDoc, getDoc } from "firebase/firestore"
 import { db } from "@/lib/firebase"
+import { refreshSite } from "@/lib/admin/refresh"
 
 export interface SizeVariant {
   size: number
@@ -25,6 +26,8 @@ export interface Product {
   stock: number
   description?: string
   imageUrl?: string
+  media?: import("@/lib/types").Product["media"]
+  tone?: string
   modelUrl?: string
   modelSize?: number
   images?: string[]
@@ -121,6 +124,7 @@ export function useProducts() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       })
+      void refreshSite("catalog")
       
       return { success: true, id: productId }
     } catch (err: any) {
@@ -139,13 +143,12 @@ export function useProducts() {
         return { success: false, error: "Product not found" }
       }
       
-      const currentProduct = { id: productSnap.id, ...productSnap.data() } as Product
-      
       // Preserve the document ID, URL and review references when a name changes.
       await updateDoc(doc(db, "products", productId), {
         ...productData,
         updatedAt: serverTimestamp(),
       })
+      void refreshSite("catalog")
       
       return { success: true, id: productId }
     } catch (err: any) {
@@ -157,6 +160,7 @@ export function useProducts() {
   const deleteProduct = async (productId: string) => {
     try {
       await deleteDoc(doc(db, "products", productId))
+      void refreshSite("catalog")
       return { success: true }
     } catch (err: any) {
       console.error("Error deleting product:", err)

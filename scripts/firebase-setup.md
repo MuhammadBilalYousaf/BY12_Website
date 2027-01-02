@@ -25,95 +25,13 @@
 - Click "Done"
 
 ## 5. Set Up Security Rules
+The rules live in this repository. Deploy the website first, then publish them:
 
-### Firestore Security Rules
-\`\`\`
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    // Public read for products
-    match /products/{document=**} {
-      allow read: if true;
-      allow write: if request.auth != null;
-    }
+1. Firestore Database > Rules: paste the whole of `firestore.rules`, press Publish.
+2. Storage > Rules: paste the whole of `storage.rules`, press Publish.
 
-    // User data - own read/write
-    match /users/{userId} {
-      allow read, write: if request.auth.uid == userId;
-    }
-
-    // Orders - anyone can create (for guest checkout), users can read their own
-    match /orders/{orderId} {
-      allow read: if true;
-      allow create: if true;
-      allow update, delete: if request.auth != null;
-    }
-
-    // Cart - user can read/write own cart
-    match /carts/{userId} {
-      allow read, write: if request.auth.uid == userId;
-    }
-
-    // Reviews
-    match /reviews/{reviewId} {
-      allow read: if true;
-      allow create: if true;
-      allow update, delete: if request.auth != null;
-    }
-    
-    // Coupons - public read for validation
-    match /coupons/{couponId} {
-      allow read: if true;
-      allow write: if request.auth != null;
-    }
-    
-    // Testimonials - public read for approved ones, anyone can create (for reviews)
-    match /testimonials/{testimonialId} {
-      allow read: if true;
-      allow create: if true;
-      allow update, delete: if request.auth != null;
-    }
-    
-    // Product Reviews - public read, anyone can submit reviews
-    match /productReviews/{reviewId} {
-      allow read: if true;
-      allow create: if true;
-      allow update, delete: if request.auth != null;
-    }
-    
-    // Blogs - public read
-    match /blogs/{blogId} {
-      allow read: if true;
-      allow write: if request.auth != null;
-    }
-
-    // Deals - public read for active offers, admin write
-    match /deals/{dealId} {
-      allow read: if true;
-      allow write: if request.auth != null;
-    }
-  }
-}
-\`\`\`
-
-### Storage Security Rules
-\`\`\`
-rules_version = '2';
-service firebase.storage {
-  match /b/{bucket}/o {
-    // Allow anyone to read images
-    match /products/{allPaths=**} {
-      allow read: if true;
-      allow write: if request.auth.uid != null && 
-                      get(/databases/(default)/documents/users/$(request.auth.uid)).data.isAdmin == true;
-    }
-    
-    match /users/{userId}/{allPaths=**} {
-      allow read, write: if request.auth.uid == userId;
-    }
-  }
-}
-\`\`\`
+Never use rules that only check `request.auth != null`. Anyone can create an account, so that
+would let any visitor change prices and read orders.
 
 ## 6. Get Your Firebase Config
 - In Firebase Console, go to Project Settings (gear icon)
@@ -131,6 +49,14 @@ NEXT_PUBLIC_FIREBASE_PROJECT_ID=your_project_id
 NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_storage_bucket
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_messaging_sender_id
 NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
+
+# Server only. Never add NEXT_PUBLIC_ to these.
+FIREBASE_CLIENT_EMAIL=service_account_email
+FIREBASE_PRIVATE_KEY=service_account_private_key
+UPLOADTHING_TOKEN=token_from_the_by12_app_on_uploadthing
+EMAIL_USER=gmail_address_that_sends_order_emails
+EMAIL_PASS=gmail_app_password
+GEMINI_API_KEY=optional_writes_blog_and_product_drafts
 \`\`\`
 
 ## 8. Initialize Collections

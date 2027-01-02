@@ -1,14 +1,13 @@
 "use client"
 
-import React, { createContext, useContext, useState, useEffect, useMemo } from "react"
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
+import { doc, getDoc, setDoc } from "firebase/firestore"
 import { useAuth } from "./auth-context"
-import { doc, setDoc, getDoc } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { trackCartOperation, getOrCreateGuestId } from "@/lib/tracking"
-import type { Product, CartItem } from "@/lib/types"
+import type { CartItem, Product } from "@/lib/types"
 import { recordEcommerce } from "@/lib/google-analytics"
-import { applyOffer, currentSizePrice } from "@/lib/new-year-offer"
-import { useNewYearOffer } from "@/lib/hooks/use-new-year-offer"
+import { defaultSelection } from "@/lib/product-pricing"
 
 interface CartContextType {
   items: CartItem[]
@@ -16,367 +15,140 @@ interface CartContextType {
   removeItem: (productId: string, selectedSize?: number) => void
   updateQuantity: (productId: string, quantity: number, selectedSize?: number) => void
   clearCart: () => void
+  /** Shown while browsing. The server works out the real total at checkout. */
   total: number
   itemCount: number
   isLoading: boolean
-  discount: number
-  appliedCoupon: string | null
-  applyDiscount: (couponCode: string, discountAmount: number) => void
-  removeDiscount: () => void
+  couponCode: string | null
+  setCouponCode: (code: string | null) => void
+  isOpen: boolean
+  setOpen: (open: boolean) => void
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined)
+const MAX = 20
+const same = (item: CartItem, id: string, size?: number) => item.product.id === id && item.selectedSize === size
+
+/** Only what the bag shows is saved, so stored carts stay small. */
+const slim = (p: Product): Product => JSON.parse(JSON.stringify({
+  id: p.id, name: p.name, brand: p.brand, category: p.category, price: p.price, imageUrl: p.imageUrl, media: p.media, tone: p.tone, fragranceLine: p.fragranceLine,
+  isTester: p.isTester, testerSize: p.testerSize, size: p.size, isDeal: p.isDeal, dealId: p.dealId, includedItems: p.includedItems,
+  sizeVariants: p.sizeVariants?.map(v => ({ size: v.size, price: v.price, stock: v.stock, onSale: v.onSale, saleType: v.saleType, saleValue: v.saleValue, images: v.images?.slice(0, 1) })),
+}))
+
+function readLocal(): { items: CartItem[]; coupon: string | null } {
+  try {
+    const items = JSON.parse(localStorage.getItem("cart") || "[]")
+    return { items: Array.isArray(items) ? items.filter(i => i?.product?.id && i.quantity > 0) : [], coupon: localStorage.getItem("applied_coupon") }
+  } catch { return { items: [], coupon: null } }
+}
+
+function merge(a: CartItem[], b: CartItem[]) {
+  const out = [...a]
+  for (const item of b) {
+    const i = out.findIndex(x => same(x, item.product.id, item.selectedSize))
+    if (i < 0) out.push(item)
+    else out[i] = { ...out[i], quantity: out[i].product.isTester ? 1 : Math.min(MAX, Math.max(out[i].quantity, item.quantity)) }
+  }
+  return out
+}
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [savedItems, setItems] = useState<CartItem[]>([])
-  const offerActive = useNewYearOffer()
-  // Carts are saved at normal prices; the offer is added here only while it runs,
-  // so a cart filled during the offer goes back to normal prices once it ends.
-  const items = useMemo(() => savedItems.map((item) => ({
-    ...item,
-    product: applyOffer(item.product, offerActive),
-    selectedPrice: currentSizePrice(item.product, item.selectedSize, offerActive) ?? item.selectedPrice,
-  })), [savedItems, offerActive])
-  const [isLoading, setIsLoading] = useState(true)
-  const [discount, setDiscount] = useState(0)
-  const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null)
-  const { user } = useAuth()
+  const [items, setItems] = useState<CartItem[]>([])
+  const [couponCode, setCoupon] = useState<string | null>(null)
+  const [isLoading, setLoading] = useState(true)
+  const [isOpen, setOpen] = useState(false)
+  const { user, loading: authLoading } = useAuth()
+  const ready = useRef(false)
 
-  // Load cart from Firestore or localStorage
   useEffect(() => {
-    const loadCart = async () => {
-      setIsLoading(true)
-      try {
-        if (user) {
-          // Clear localStorage cart when user signs in (separate from guest cart)
-          localStorage.removeItem("cart")
-          localStorage.removeItem("cart_discount")
-          localStorage.removeItem("applied_coupon")
-          
-          // Load from Firestore for authenticated users only
-          const cartDoc = await getDoc(doc(db, "carts", user.id))
-          if (cartDoc.exists()) {
-            const data = cartDoc.data()
-            setItems(data.items || [])
-            setDiscount(data.discount || 0)
-            setAppliedCoupon(data.appliedCoupon || null)
-          } else {
-            // No cart exists yet for this user, initialize empty
-            setItems([])
-            setDiscount(0)
-            setAppliedCoupon(null)
-          }
-        } else {
-          // User signed out - reset cart state for guest
-          setItems([])
-          setDiscount(0)
-          setAppliedCoupon(null)
-          
-          // Then load from localStorage if any guest items exist
-          const localCart = localStorage.getItem("cart")
-          const localDiscount = localStorage.getItem("cart_discount")
-          const localCoupon = localStorage.getItem("applied_coupon")
-          
-          if (localCart) {
-            try {
-              setItems(JSON.parse(localCart))
-            } catch (error) {
-              console.error("Failed to parse cart:", error)
-            }
-          }
-          
-          if (localDiscount) {
-            try {
-              setDiscount(JSON.parse(localDiscount))
-            } catch (error) {
-              console.error("Failed to parse discount:", error)
-            }
-          }
-          
-          if (localCoupon) {
-            setAppliedCoupon(localCoupon)
-          }
-        }
-      } catch (error) {
-        console.error("Error loading cart:", error)
-      } finally {
-        setIsLoading(false)
-      }
+    if (authLoading) return
+    let live = true
+    ready.current = false
+    const local = readLocal()
+    const finish = (next: CartItem[], coupon: string | null) => {
+      if (!live) return
+      setItems(next); setCoupon(coupon); setLoading(false); ready.current = true
     }
+    if (!user) { finish(local.items, local.coupon); return () => { live = false } }
+    // A guest who signs in keeps what they already put in the bag.
+    getDoc(doc(db, "carts", user.id))
+      .then(snap => {
+        const saved = snap.data()
+        localStorage.removeItem("cart"); localStorage.removeItem("applied_coupon"); localStorage.removeItem("cart_discount")
+        finish(merge(saved?.items || [], local.items), local.coupon || saved?.appliedCoupon || null)
+      })
+      .catch(() => finish(local.items, local.coupon))
+    return () => { live = false }
+  }, [user, authLoading])
 
-    loadCart()
+  useEffect(() => {
+    if (!ready.current) return
+    if (user) {
+      const timer = setTimeout(() => {
+        setDoc(doc(db, "carts", user.id), { userId: user.id, items: JSON.parse(JSON.stringify(items)), appliedCoupon: couponCode, updatedAt: new Date() }).catch(() => {})
+      }, 600)
+      return () => clearTimeout(timer)
+    }
+    try {
+      localStorage.setItem("cart", JSON.stringify(items))
+      if (couponCode) localStorage.setItem("applied_coupon", couponCode)
+      else localStorage.removeItem("applied_coupon")
+    } catch {}
+  }, [items, couponCode, user])
+
+  const track = useCallback((product: Product, quantity: number, type: "cart_add" | "cart_remove") => {
+    trackCartOperation(user?.email || "", product.name, product.id, quantity, type, user?.id, user ? undefined : getOrCreateGuestId()).catch(() => {})
   }, [user])
 
-  // Save cart to Firestore or localStorage
-  const saveCart = async (newItems: CartItem[], newDiscount: number, newCoupon: string | null) => {
-    try {
-      if (user) {
-        // Save to Firestore for authenticated users
-        await setDoc(doc(db, "carts", user.id), {
-          userId: user.id,
-          items: newItems,
-          discount: newDiscount,
-          appliedCoupon: newCoupon,
-          updatedAt: new Date(),
-        }, { merge: true })
-      } else {
-        // Save to localStorage for guests
-        localStorage.setItem("cart", JSON.stringify(newItems))
-        localStorage.setItem("cart_discount", JSON.stringify(newDiscount))
-        if (newCoupon) {
-          localStorage.setItem("applied_coupon", newCoupon)
-        } else {
-          localStorage.removeItem("applied_coupon")
-        }
-      }
-    } catch (error) {
-      console.error("Error saving cart:", error)
-    }
-  }
-
-  const calculateSalePrice = (price: number, saleType?: "percent" | "amount", saleValue?: number) => {
-    if (!saleType || !saleValue) return price
-    return saleType === "percent"
-      ? Math.round(price * (1 - saleValue / 100))
-      : Math.max(0, price - saleValue)
-  }
-
-  const resolveItemSelection = (product: Product, selectedSize?: number, selectedPrice?: number) => {
-    // Keep explicit selections from product page untouched.
-    if (selectedPrice !== undefined) {
-      return { resolvedSize: selectedSize, resolvedPrice: selectedPrice }
-    }
-
-    // For products with variants, default to first in-stock variant (or first variant).
-    if (product.sizeVariants && product.sizeVariants.length > 0) {
-      const variant =
-        (selectedSize !== undefined
-          ? product.sizeVariants.find((v) => v.size === selectedSize)
-          : undefined) ||
-        product.sizeVariants.find((v) => v.stock > 0) ||
-        product.sizeVariants[0]
-
-      const variantPrice = variant.onSale
-        ? calculateSalePrice(variant.price, variant.saleType, variant.saleValue)
-        : variant.price
-
-      return {
-        resolvedSize: selectedSize ?? variant.size,
-        resolvedPrice: variantPrice,
-      }
-    }
-
-    // Backward-compatible single-price products.
-    const basePrice =
-      product.onSale && product.salePrice !== undefined
-        ? product.salePrice
-        : product.price
-
-    return { resolvedSize: selectedSize, resolvedPrice: basePrice }
-  }
-
-  const addItem = (pricedProduct: Product, quantity: number = 1, selectedSize?: number, selectedPrice?: number) => {
-    const selection = resolveItemSelection(pricedProduct, selectedSize, selectedPrice)
-    const resolvedSize = selection.resolvedSize
-    const product = applyOffer(pricedProduct, false)
-    const resolvedPrice = currentSizePrice(product, resolvedSize, false) ?? selection.resolvedPrice
-    const sampleAlreadyAdded = product.isTester && items.some(item => item.product.id === product.id && item.selectedSize === resolvedSize)
-    if (!sampleAlreadyAdded) recordEcommerce("add_to_cart", [{ product, quantity: product.isTester ? 1 : quantity, selectedSize: resolvedSize, selectedPrice: selection.resolvedPrice }])
-
-    setItems((currentItems) => {
-      // Find existing item with same product ID AND same size
-      const existingItem = currentItems.find(
-        (item) => item.product.id === product.id && item.selectedSize === resolvedSize
-      )
-      let newItems: CartItem[]
-
-      // For testers, restrict quantity to 1
-      const isTester = product.isTester === true
-      const itemQuantity = isTester ? 1 : quantity
-
-      if (existingItem) {
-        if (isTester) {
-          // For testers, don't increase quantity - keep it at 1
-          newItems = currentItems
-        } else {
-          // For regular products, add quantity normally
-          newItems = currentItems.map((item) =>
-            item.product.id === product.id && item.selectedSize === resolvedSize
-              ? { ...item, quantity: item.quantity + itemQuantity, selectedPrice: resolvedPrice }
-              : item
-          )
-        }
-      } else {
-        newItems = [...currentItems, { 
-          product, 
-          quantity: itemQuantity, 
-          productId: product.id,
-          selectedSize: resolvedSize,
-          selectedPrice: resolvedPrice,
-        }]
-      }
-
-      // Track cart add operation for both signed-in and guest users
-      const trackEmail = user?.email
-      const guestId = !user ? getOrCreateGuestId() : undefined
-
-      if (trackEmail || guestId) {
-        trackCartOperation(
-          trackEmail || "", // Empty string for guests - will be filled by guestId
-          product.name,
-          product.id,
-          quantity,
-          "cart_add",
-          user?.id,
-          guestId // Pass guest ID for guest users
-        ).catch(() => {
-          // Silently fail - don't disrupt user experience
-        })
-      }
-
-      // Save after state update
-      saveCart(newItems, discount, appliedCoupon)
-      return newItems
+  const addItem = useCallback((product: Product, quantity = 1, size?: number, price?: number) => {
+    const picked = defaultSelection(product, size)
+    const selectedSize = product.isDeal ? undefined : size ?? picked.size
+    const selectedPrice = price ?? picked.price
+    const count = product.isTester ? 1 : quantity
+    setItems(current => {
+      const existing = current.find(i => same(i, product.id, selectedSize))
+      if (existing) return product.isTester ? current : current.map(i => (i === existing ? { ...i, product: slim(product), selectedPrice, quantity: Math.min(MAX, i.quantity + count) } : i))
+      return [...current, { productId: product.id, product: slim(product), quantity: count, selectedSize, selectedPrice }]
     })
-  }
+    recordEcommerce("add_to_cart", [{ product, quantity: count, selectedSize, selectedPrice }])
+    track(product, count, "cart_add")
+    setOpen(true)
+  }, [track])
 
-  const removeItem = (productId: string, selectedSize?: number) => {
-    const removed = items.find(item => item.product.id === productId && item.selectedSize === selectedSize)
-    if (removed) recordEcommerce("remove_from_cart", [removed])
-    setItems((currentItems) => {
-      const itemToRemove = currentItems.find(
-        (item) => item.product.id === productId && item.selectedSize === selectedSize
-      )
+  const removeItem = useCallback((id: string, size?: number) => {
+    const gone = items.find(i => same(i, id, size))
+    if (!gone) return
+    setItems(current => current.filter(i => !same(i, id, size)))
+    recordEcommerce("remove_from_cart", [gone])
+    track(gone.product, gone.quantity, "cart_remove")
+  }, [items, track])
 
-      const newItems = currentItems.filter(
-        (item) => !(item.product.id === productId && item.selectedSize === selectedSize)
-      )
+  const updateQuantity = useCallback((id: string, quantity: number, size?: number) => {
+    if (quantity < 1) return removeItem(id, size)
+    const item = items.find(i => same(i, id, size))
+    if (!item) return
+    const next = item.product.isTester ? 1 : Math.min(MAX, quantity)
+    const change = next - item.quantity
+    if (!change) return
+    recordEcommerce(change > 0 ? "add_to_cart" : "remove_from_cart", [{ ...item, quantity: Math.abs(change) }])
+    setItems(current => current.map(i => (same(i, id, size) ? { ...i, quantity: next } : i)))
+  }, [items, removeItem])
 
-      // Track cart remove operation for both signed-in and guest users
-      if (itemToRemove) {
-        const trackEmail = user?.email
-        const guestId = !user ? getOrCreateGuestId() : undefined
+  const clearCart = useCallback(() => { setItems([]); setCoupon(null) }, [])
+  const setCouponCode = useCallback((code: string | null) => setCoupon(code), [])
 
-        if (trackEmail || guestId) {
-          trackCartOperation(
-            trackEmail || "", // Empty string for guests - will be filled by guestId
-            itemToRemove.product.name,
-            productId,
-            itemToRemove.quantity,
-            "cart_remove",
-            user?.id,
-            guestId // Pass guest ID for guest users
-          ).catch(() => {
-            // Silently fail - don't disrupt user experience
-          })
-        }
-      }
+  const value = useMemo(() => ({
+    items, addItem, removeItem, updateQuantity, clearCart, couponCode, setCouponCode, isLoading, isOpen, setOpen,
+    total: items.reduce((sum, i) => sum + (i.selectedPrice ?? i.product.price) * i.quantity, 0),
+    itemCount: items.reduce((sum, i) => sum + i.quantity, 0),
+  }), [items, addItem, removeItem, updateQuantity, clearCart, couponCode, setCouponCode, isLoading, isOpen])
 
-      saveCart(newItems, discount, appliedCoupon)
-      return newItems
-    })
-  }
-
-  const updateQuantity = (productId: string, quantity: number, selectedSize?: number) => {
-    if (quantity < 1) {
-      removeItem(productId, selectedSize)
-      return
-    }
-
-    const previous = items.find(item => item.product.id === productId && item.selectedSize === selectedSize)
-    if (previous) {
-      const nextQuantity = previous.product.isTester ? Math.min(quantity, 1) : quantity
-      const difference = nextQuantity - previous.quantity
-      if (difference) recordEcommerce(difference > 0 ? "add_to_cart" : "remove_from_cart", [{ ...previous, quantity: Math.abs(difference) }])
-    }
-
-    setItems((currentItems) => {
-      const item = currentItems.find(
-        (item) => item.product.id === productId && item.selectedSize === selectedSize
-      )
-      
-      // For testers, restrict quantity to 1
-      const isTester = item?.product.isTester === true
-      const finalQuantity = isTester ? Math.min(quantity, 1) : quantity
-
-      const newItems = currentItems.map((item) => 
-        item.product.id === productId && item.selectedSize === selectedSize
-          ? { ...item, quantity: finalQuantity } 
-          : item
-      )
-      saveCart(newItems, discount, appliedCoupon)
-      return newItems
-    })
-  }
-
-  const clearCart = async () => {
-    setItems([])
-    setDiscount(0)
-    setAppliedCoupon(null)
-    
-    try {
-      if (user) {
-        await setDoc(doc(db, "carts", user.id), {
-          userId: user.id,
-          items: [],
-          discount: 0,
-          appliedCoupon: null,
-          updatedAt: new Date(),
-        })
-      } else {
-        localStorage.removeItem("cart")
-        localStorage.removeItem("cart_discount")
-        localStorage.removeItem("applied_coupon")
-      }
-    } catch (error) {
-      console.error("Error clearing cart:", error)
-    }
-  }
-
-  const applyDiscount = (couponCode: string, discountAmount: number) => {
-    setDiscount(discountAmount)
-    setAppliedCoupon(couponCode)
-    saveCart(items, discountAmount, couponCode)
-  }
-
-  const removeDiscount = () => {
-    setDiscount(0)
-    setAppliedCoupon(null)
-    saveCart(items, 0, null)
-  }
-
-  const total = items.reduce((sum, item) => {
-    const price = item.selectedPrice ?? item.product.price
-    return sum + price * item.quantity
-  }, 0)
-  const itemCount = items.reduce((sum, item) => sum + item.quantity, 0)
-
-  return (
-    <CartContext.Provider
-      value={{
-        items,
-        addItem,
-        removeItem,
-        updateQuantity,
-        clearCart,
-        total,
-        itemCount,
-        isLoading,
-        discount,
-        appliedCoupon,
-        applyDiscount,
-        removeDiscount,
-      }}
-    >
-      {children}
-    </CartContext.Provider>
-  )
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }
 
 export function useCart() {
   const context = useContext(CartContext)
-  if (context === undefined) {
-    throw new Error("useCart must be used within a CartProvider")
-  }
+  if (!context) throw new Error("useCart must be used within a CartProvider")
   return context
 }

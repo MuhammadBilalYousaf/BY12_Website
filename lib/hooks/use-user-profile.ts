@@ -1,10 +1,13 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp, collection, query, where, onSnapshot, orderBy } from "firebase/firestore"
+import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/lib/contexts"
-import type { Order } from "./use-orders"
+import { api } from "@/lib/store-api"
+import type { StoreOrder } from "@/components/store/last-order"
+
+export type AccountOrder = StoreOrder & { contact: string }
 
 export interface UserAddress {
   id: string
@@ -37,7 +40,8 @@ export interface UserProfile {
 export function useUserProfile() {
   const { user } = useAuth()
   const [profile, setProfile] = useState<UserProfile | null>(null)
-  const [orders, setOrders] = useState<Order[]>([])
+  const [orders, setOrders] = useState<AccountOrder[]>([])
+  const [emailVerified, setEmailVerified] = useState(true)
   const [loading, setLoading] = useState(true)
   const [ordersLoading, setOrdersLoading] = useState(true)
 
@@ -96,80 +100,13 @@ export function useUserProfile() {
     fetchProfile()
   }, [user])
 
-  // Fetch user orders
   useEffect(() => {
-    if (!user?.email) {
-      setOrders([])
-      setOrdersLoading(false)
-      return
-    }
-
-    // Query orders by customer email
-    // Note: This compound query requires a Firestore index on (customerEmail, createdAt)
-    // If index doesn't exist, we fall back to a simpler query
-    const fetchOrders = async () => {
-      try {
-        // First try with compound query (requires index)
-        const q = query(
-          collection(db, "orders"),
-          where("customerEmail", "==", user.email),
-          orderBy("createdAt", "desc")
-        )
-
-        const unsubscribe = onSnapshot(
-          q,
-          (snapshot) => {
-            const ordersData = snapshot.docs.map((doc) => ({
-              id: doc.id,
-              ...doc.data(),
-            })) as Order[]
-            setOrders(ordersData)
-            setOrdersLoading(false)
-          },
-          async (error) => {
-            console.error("Error fetching user orders with compound query:", error)
-            
-            // Fallback: Query without orderBy, sort client-side
-            try {
-              const simpleQ = query(
-                collection(db, "orders"),
-                where("customerEmail", "==", user.email)
-              )
-              
-              const unsubSimple = onSnapshot(simpleQ, (snapshot) => {
-                const ordersData = snapshot.docs.map((doc) => ({
-                  id: doc.id,
-                  ...doc.data(),
-                })) as Order[]
-                
-                // Sort client-side by createdAt descending
-                ordersData.sort((a, b) => {
-                  const dateA = a.createdAt?.toDate?.() || new Date(0)
-                  const dateB = b.createdAt?.toDate?.() || new Date(0)
-                  return dateB.getTime() - dateA.getTime()
-                })
-                
-                setOrders(ordersData)
-                setOrdersLoading(false)
-              })
-              
-              return () => unsubSimple()
-            } catch (fallbackError) {
-              console.error("Fallback query also failed:", fallbackError)
-              setOrdersLoading(false)
-            }
-          }
-        )
-
-        return () => unsubscribe()
-      } catch (error) {
-        console.error("Error setting up orders listener:", error)
-        setOrdersLoading(false)
-      }
-    }
-
-    fetchOrders()
-  }, [user?.email])
+    if (!user?.id) { setOrders([]); setOrdersLoading(false); return }
+    api<{ orders: AccountOrder[]; emailVerified: boolean }>("/api/account/orders")
+      .then(r => { setOrders(r.orders); setEmailVerified(r.emailVerified) })
+      .catch(() => {})
+      .finally(() => setOrdersLoading(false))
+  }, [user?.id])
 
   // Update profile
   const updateProfile = async (data: Partial<UserProfile>) => {
@@ -269,20 +206,6 @@ export function useUserProfile() {
     }
   }
 
-  // Get order statistics
-  const getOrderStats = () => {
-    return {
-      total: orders.length,
-      pending: orders.filter((o) => o.status === "Pending").length,
-      processing: orders.filter((o) => o.status === "Processing").length,
-      completed: orders.filter((o) => o.status === "Completed").length,
-      cancelled: orders.filter((o) => o.status === "Cancelled").length,
-      totalSpent: orders
-        .filter((o) => o.status === "Completed")
-        .reduce((sum, o) => sum + o.total, 0),
-    }
-  }
-
   return {
     profile,
     orders,
@@ -292,6 +215,6 @@ export function useUserProfile() {
     addAddress,
     updateAddress,
     deleteAddress,
-    getOrderStats,
+    emailVerified,
   }
 }

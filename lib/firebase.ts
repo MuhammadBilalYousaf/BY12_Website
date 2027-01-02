@@ -1,8 +1,8 @@
-import { initializeApp, getApps } from "firebase/app"
-import { getAuth } from "firebase/auth"
-import { getFirestore, doc, getDoc } from "firebase/firestore"
-import { getStorage } from "firebase/storage"
+import { getApps, initializeApp } from "firebase/app"
+import { browserLocalPersistence, browserSessionPersistence, connectAuthEmulator, getAuth, indexedDBLocalPersistence, initializeAuth } from "firebase/auth"
+import { connectFirestoreEmulator, getFirestore } from "firebase/firestore"
 
+// These values are public by design. Access is controlled by firestore.rules.
 const firebaseConfig = {
   apiKey: "AIzaSyAGEFUovIV-So20yceBIrlXozsIjuSO_TA",
   authDomain: "by12-b3606.firebaseapp.com",
@@ -10,47 +10,20 @@ const firebaseConfig = {
   storageBucket: "by12-b3606.firebasestorage.app",
   messagingSenderId: "19426192891",
   appId: "1:19426192891:web:d94bd2bef1286b8466ef5e",
-  measurementId: "G-VQXGFCDSEL"
-};
-
-// Log configuration for debugging (remove in production)
-console.log("Firebase Config Check:", {
-  hasApiKey: !!firebaseConfig.apiKey,
-  hasAuthDomain: !!firebaseConfig.authDomain,
-  hasProjectId: !!firebaseConfig.projectId,
-  hasStorageBucket: !!firebaseConfig.storageBucket,
-  hasMessagingSenderId: !!firebaseConfig.messagingSenderId,
-  hasAppId: !!firebaseConfig.appId,
-})
-
-// Verify all required config values are present
-const requiredConfigKeys = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId']
-const missingKeys = requiredConfigKeys.filter(key => !firebaseConfig[key as keyof typeof firebaseConfig])
-
-if (missingKeys.length > 0) {
-  console.error('Missing Firebase configuration keys:', missingKeys)
-  console.error('Please check your .env.local file')
+  measurementId: "G-VQXGFCDSEL",
 }
 
-// Initialize Firebase (only once)
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0]
+const fresh = !getApps().length
+const app = fresh ? initializeApp(firebaseConfig) : getApps()[0]
 
-export const auth = getAuth(app)
+// Sign-in is by email only. Leaving out the pop-up helper saves phones a Google script they would never use.
+export const auth = fresh && typeof window !== "undefined" ? initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] }) : getAuth(app)
 export const db = getFirestore(app)
-export const storage = getStorage(app)
 
-// Admin verification utility
-export const checkAdminStatus = async (userId: string): Promise<boolean> => {
-  try {
-    const adminDoc = await getDoc(doc(db, "admins", userId))
-    const isAdmin = adminDoc.exists() && adminDoc.data()?.role === "admin"
-    console.log("Admin status check for", userId, ":", isAdmin)
-    return isAdmin
-  } catch (error) {
-    console.error("Error checking admin status:", error)
-    return false
-  }
+// Local testing only: never set this on Vercel.
+if (fresh && process.env.NEXT_PUBLIC_USE_EMULATORS === "1") {
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true })
+  connectFirestoreEmulator(db, "127.0.0.1", 8080)
 }
 
 export default app
-

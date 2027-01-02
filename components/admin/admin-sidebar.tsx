@@ -1,130 +1,51 @@
 "use client"
 
+import { useState } from "react"
+import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { Activity, BadgePercent, BarChart3, ExternalLink, FileText, Inbox, LayoutDashboard, LogOut, Mail, Menu, MessageSquare, Package, Settings, ShoppingCart, Sparkles, Star, Tag, UserPlus, Users, X } from "lucide-react"
 import { useAdminAuth } from "@/lib/contexts/admin-auth-context"
-import { 
-  LayoutDashboard, 
-  Package, 
-  ShoppingCart, 
-  Users, 
-  Settings, 
-  LogOut,
-  FileText,
-  Menu,
-  X,
-  Tag,
-  MessageSquare,
-  Star,
-  Mail,
-  Inbox,
-  BadgePercent,
-  Activity,
-  Sparkles,
-  BarChart3,
-} from "lucide-react"
-import { useState } from "react"
+
+const GROUPS = [
+  ["Sell", [["Overview", "/admin", LayoutDashboard], ["Orders", "/admin/orders", ShoppingCart], ["Perfumes", "/admin/products", Package], ["Testers", "/admin/testers", Sparkles], ["Sets and deals", "/admin/deals", BadgePercent]]],
+  ["Promote", [["Coupons", "/admin/coupons", Tag], ["Coupon report", "/admin/coupon-report", BarChart3], ["Journal", "/admin/blogs", FileText], ["Subscribers", "/admin/subscribers", Mail]]],
+  ["People", [["Messages", "/admin/messages", Inbox], ["Tester applications", "/admin/tester-applications", UserPlus], ["Reviews", "/admin/reviews", Star], ["Testimonials", "/admin/testimonials", MessageSquare], ["Customers", "/admin/customers", Users], ["Visitor activity", "/admin/customer-interactions", Activity]]],
+] as const
 
 export default function AdminSidebar() {
   const pathname = usePathname()
   const { user, signOut } = useAdminAuth()
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-
-  const navigation = [
-    { name: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
-    { name: "Products", href: "/admin/products", icon: Package },
-    { name: "Testers", href: "/admin/testers", icon: Sparkles },
-    { name: "Orders", href: "/admin/orders", icon: ShoppingCart },
-    { name: "Coupons", href: "/admin/coupons", icon: Tag },
-    { name: "Coupon Report", href: "/admin/coupon-report", icon: BarChart3 },
-    { name: "Deals", href: "/admin/deals", icon: BadgePercent },
-    { name: "Blogs", href: "/admin/blogs", icon: FileText },
-    { name: "Testimonials", href: "/admin/testimonials", icon: MessageSquare },
-    { name: "Product Reviews", href: "/admin/reviews", icon: Star },
-    { name: "Messages", href: "/admin/messages", icon: Inbox },
-    { name: "Subscribers", href: "/admin/subscribers", icon: Mail },
-    { name: "Customers", href: "/admin/customers", icon: Users },
-    { name: "Customer Tracking", href: "/admin/customer-interactions", icon: Activity },
-    { name: "Settings", href: "/admin/settings", icon: Settings },
-  ]
-
+  const [open, setOpen] = useState(false)
+  const item = (name: string, href: string, Icon: typeof Tag) => {
+    const active = href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`)
+    return (
+      <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={`flex items-center gap-3 rounded px-3 py-1.5 text-[15px] transition-colors ${active ? "bg-white font-semibold text-green" : "text-white/85 hover:bg-white/10 hover:text-white"}`}>
+        <Icon size={18} />{name}
+      </Link>
+    )
+  }
   return (
     <>
-      {/* Mobile Menu Button */}
-      <button
-        onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-        className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-slate-800 text-white rounded-lg"
-      >
-        {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-      </button>
-
-      {/* Sidebar */}
-      <aside
-        className={`fixed top-0 left-0 h-screen w-64 bg-slate-800 border-r border-slate-700 flex flex-col transition-transform duration-300 z-40 ${
-          isMobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
-        }`}
-      >
-        {/* Logo/Header */}
-        <div className="p-6 border-b border-slate-700">
-          <h1 className="text-2xl font-bold text-white">Perfume Admin</h1>
-          <p className="text-sm text-gray-400 mt-1">Management Portal</p>
+      <div className="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-card px-3 lg:hidden">
+        <button onClick={() => setOpen(true)} aria-label="Open admin menu" className="p-2"><Menu size={22} /></button><span className="font-semibold">BY12 admin</span>
+      </div>
+      {open && <div onClick={() => setOpen(false)} className="fixed inset-0 z-40 bg-ink/50 lg:hidden" />}
+      <aside className={`on-green fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-green text-white transition-transform duration-200 lg:visible lg:translate-x-0 ${open ? "translate-x-0" : "invisible -translate-x-full"}`}>
+        <div className="flex items-center justify-between px-5 pb-3 pt-4">
+          <Link href="/admin" className="flex items-center gap-3"><Image src="/brand/by12-gold-mark.webp" alt="" width={329} height={480} unoptimized className="h-11 w-auto" /><span className="text-lg font-semibold">BY12 admin</span></Link>
+          <button onClick={() => setOpen(false)} aria-label="Close admin menu" className="p-2 lg:hidden"><X size={20} /></button>
         </div>
-
-        {/* User Info */}
-        <div className="p-4 border-b border-slate-700">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-purple-600 rounded-full flex items-center justify-center text-white font-semibold">
-              {user?.name?.charAt(0).toUpperCase() || "A"}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-white truncate">{user?.name}</p>
-              <p className="text-xs text-gray-400 truncate">{user?.email}</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Navigation */}
-        <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-          {navigation.map((item) => {
-            const Icon = item.icon
-            const isActive = pathname === item.href
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                onClick={() => setIsMobileMenuOpen(false)}
-                className={`flex items-center gap-3 px-4 py-3 rounded-lg transition ${
-                  isActive
-                    ? "bg-purple-600 text-white"
-                    : "text-gray-300 hover:bg-slate-700 hover:text-white"
-                }`}
-              >
-                <Icon size={20} />
-                <span className="font-medium">{item.name}</span>
-              </Link>
-            )
-          })}
+        <nav aria-label="Admin" className="flex-1 space-y-3.5 overflow-y-auto px-3 pb-6">
+          {GROUPS.map(([title, links]) => <div key={title}><p className="px-3 pb-1 text-sm text-gold-light">{title}</p>{links.map(([n, h, I]) => item(n, h, I))}</div>)}
+          <div>{item("Settings", "/admin/settings", Settings)}
+            <a href="/" target="_blank" className="flex items-center gap-3 rounded px-3 py-1.5 text-[15px] text-white/85 hover:bg-white/10"><ExternalLink size={18} />View the shop</a></div>
         </nav>
-
-        {/* Sign Out */}
-        <div className="p-4 border-t border-slate-700">
-          <button
-            onClick={signOut}
-            className="w-full flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-red-500/10 rounded-lg transition"
-          >
-            <LogOut size={20} />
-            <span className="font-medium">Sign Out</span>
-          </button>
+        <div className="flex items-center justify-between gap-3 border-t border-white/20 px-5 py-3 text-sm">
+          <span className="min-w-0"><span className="block truncate font-semibold">{user?.name}</span><span className="block truncate text-white/75">{user?.email}</span></span>
+          <button onClick={signOut} aria-label="Sign out" title="Sign out" className="p-2"><LogOut size={18} /></button>
         </div>
       </aside>
-
-      {/* Overlay for mobile */}
-      {isMobileMenuOpen && (
-        <div
-          onClick={() => setIsMobileMenuOpen(false)}
-          className="lg:hidden fixed inset-0 bg-black/50 z-30"
-        />
-      )}
     </>
   )
 }

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
+import { handler, requireAdmin } from "@/lib/server/guard";
 
-export async function POST(req: Request) {
+export const POST = handler(async (req: Request) => {
+  await requireAdmin(req);
   try {
     const { title, existingDescription } = await req.json();
 
@@ -59,7 +61,6 @@ Format Rules:
       contents: prompt,
     });
 
-    console.log("Generated Description:", response.text);
 
     // Humanize the AI-generated text so it reads naturally and passes AI detectors
     const humanizePrompt = `You are a human content editor. Rewrite the following text so it sounds completely written by a real person, NOT by AI. 
@@ -87,7 +88,6 @@ Humanization rules:
     });
 
     const finalDescription = humanizedResponse.text?.trim() || response.text?.trim() || "";
-    console.log("Humanized Description:", finalDescription);
 
     // Generate keywords from the title and description
     const keywordPrompt = `Based on this perfume product:
@@ -128,8 +128,8 @@ Description: "${finalDescription}"
   } catch (error: any) {
     console.error("Gemini API Error:", error);
     return NextResponse.json(
-      { error: error.message || "Gemini API failed" },
+      { error: "The writing assistant is not available right now. Please try again." },
       { status: 500 }
     );
   }
-}
+});

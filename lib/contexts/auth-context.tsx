@@ -8,6 +8,8 @@ import {
   signOut as firebaseSignOut,
   onAuthStateChanged,
   updateProfile,
+  sendPasswordResetEmail,
+  sendEmailVerification,
 } from "firebase/auth"
 import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore"
 import { auth, db } from "@/lib/firebase"
@@ -20,6 +22,8 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<{ success: boolean; message: string }>
   signUp: (email: string, password: string, name: string) => Promise<{ success: boolean; message: string }>
   signOut: () => Promise<void>
+  resetPassword: (email: string) => Promise<void>
+  verifyEmail: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -138,10 +142,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           message = "This account has been disabled"
           break
         case "auth/user-not-found":
-          message = "No account found with this email"
+          message = "Invalid email or password"
           break
         case "auth/wrong-password":
-          message = "Incorrect password"
+          message = "Invalid email or password"
           break
         case "auth/invalid-credential":
           message = "Invalid email or password"
@@ -153,7 +157,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           message = "Network error. Please check your internet connection"
           break
         default:
-          message = error.message || "Failed to sign in"
+          message = "We could not sign you in. Please try again."
       }
       
       return { success: false, message }
@@ -162,7 +166,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signUp = async (email: string, password: string, name: string): Promise<{ success: boolean; message: string }> => {
     try {
-      console.log("Starting sign up process...")
       
       // Verify Firebase is configured
       if (!auth) {
@@ -174,19 +177,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Create user with Firebase Auth
-      console.log("Creating user with email:", email)
       const userCredential = await createUserWithEmailAndPassword(auth, email, password)
-      console.log("User created successfully:", userCredential.user.uid)
       
       // Update display name
-      console.log("Updating display name...")
       await updateProfile(userCredential.user, {
         displayName: name,
       })
-      console.log("Display name updated")
 
       // Create user document in Firestore
-      console.log("Creating Firestore document...")
       const userData = {
         email,
         name,
@@ -196,7 +194,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       await setDoc(doc(db, "users", userCredential.user.uid), userData)
-      console.log("Firestore document created successfully")
 
       setUser({
         id: userCredential.user.uid,
@@ -231,22 +228,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           message = "Invalid email address format"
           break
         case "auth/operation-not-allowed":
-          message = "Email/Password sign-up is not enabled. Please enable it in Firebase Console under Authentication > Sign-in method > Email/Password."
+          message = "New accounts are switched off right now. You can still order as a guest."
           break
         case "auth/weak-password":
           message = "Password is too weak. Please use at least 6 characters"
           break
         case "auth/configuration-not-found":
-          message = "Email/Password authentication is not properly configured. Please enable it in Firebase Console."
+          message = "New accounts are switched off right now. You can still order as a guest."
           break
         case "auth/network-request-failed":
           message = "Network error. Please check your internet connection"
           break
         case "permission-denied":
-          message = "Permission denied. Please check Firestore security rules"
+          message = "We could not save your account. Please try again."
           break
         default:
-          message = error.message || "Failed to create account. Please try again."
+          message = "We could not create your account. Please try again."
       }
       
       return { success: false, message }
@@ -262,8 +259,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const resetPassword = async (email: string) => {
+    try { await sendPasswordResetEmail(auth, email) } catch (error: any) {
+      // Never reveal whether an address has an account.
+      if (error.code !== "auth/user-not-found") throw new Error(error.code === "auth/invalid-email" ? "Enter a valid email address." : "We could not send the email. Please try again shortly.")
+    }
+  }
+  const verifyEmail = async () => { if (auth.currentUser) await sendEmailVerification(auth.currentUser) }
+
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ user, loading, signIn, signUp, signOut, resetPassword, verifyEmail }}>
       {children}
     </AuthContext.Provider>
   )

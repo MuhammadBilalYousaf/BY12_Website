@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
+import { handler, requireAdmin } from "@/lib/server/guard";
 
-export async function POST(req: Request) {
+export const POST = handler(async (req: Request) => {
+  await requireAdmin(req);
   try {
     const { title } = await req.json();
 
@@ -137,8 +139,8 @@ Original: "${blogData.excerpt}"`;
     }
     
     return NextResponse.json(
-      { error: error.message || "AI generation failed" },
+      { error: "The writing assistant is not available right now. Please try again." },
       { status: 500 }
     );
   }
-}
+});

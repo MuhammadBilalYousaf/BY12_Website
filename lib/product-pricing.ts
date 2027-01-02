@@ -15,3 +15,9 @@ export function defaultSelection(product: Product, requestedSize?: number) {
   const variant = variants.find(item => item.size === requestedSize) || variants.find(item => item.stock > 0) || variants[0]
   return variant ? { size: variant.size, price: variantPrice(variant) } : { size: product.size, price: product.price }
 }
+
+/** The "from" price: the cheapest size in stock, or the normal price when everything is sold out. */
+export function lowestPrice(product: Product) {
+  const prices = (product.sizeVariants || []).filter(v => v.stock > 0).map(variantPrice)
+  return prices.length ? Math.min(...prices) : defaultSelection(product).price
+}

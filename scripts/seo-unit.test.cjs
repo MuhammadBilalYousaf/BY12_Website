@@ -52,10 +52,10 @@ test('product group describes both actual size offers and stock independently', 
   assert.ok(schema.hasVariant[1].url.endsWith('?size=30'))
   assert.notEqual(schema.hasVariant[0].sku, schema.hasVariant[1].sku)
 })
-test('sale price and image belong to the same variant', () => {
-  const schema = productStructuredData({ ...product, sizeVariants: [{ size: 30, price: 2499, stock: 2, onSale: true, saleType: 'amount', saleValue: 500, saleImageUrl: '/sale.png' }, product.sizeVariants[0]] })
+test('sale price and website photo belong to the same variant', () => {
+  const schema = productStructuredData({ ...product, sizeVariants: [{ size: 30, price: 2499, stock: 2, onSale: true, saleType: 'amount', saleValue: 500, images: ['/old.png'] }, product.sizeVariants[0]], media: { 30: { scene: '/thirty.webp' } } })
   assert.equal(schema.hasVariant[0].offers.price, 1999)
-  assert.equal(schema.hasVariant[0].image, seo.SITE_URL + '/sale.png')
+  assert.deepEqual(schema.hasVariant[0].image, [seo.SITE_URL + '/thirty.webp'])
 })
 test('zero-count and invalid aggregate ratings are not fabricated', () => {
   assert.equal(productStructuredData(product, 5, 0).aggregateRating, undefined)
@@ -70,7 +70,7 @@ test('JSON-LD cannot terminate its script element through content', () => {
 test('canonical metadata uses one preferred HTTPS host and one brand suffix', () => {
   const metadata = seo.pageMetadata({ title: 'Coffeeno', description: '<p>Compare sizes.</p>', path: '/product/example' })
   assert.equal(metadata.alternates.canonical, seo.SITE_URL + '/product/example')
-  assert.equal(metadata.title.absolute, 'Coffeeno | BY12 Perfumes')
+  assert.equal(metadata.title.absolute, 'Coffeeno | BY12')
   assert.equal(metadata.description, 'Compare sizes.')
   assert.equal(seo.pageMetadata({ title: 'Coffeeno | BY12', description: 'Example', path: '/' }).title.absolute, 'Coffeeno | BY12')
 })
@@ -103,6 +103,7 @@ test('renaming a product updates the same document without deleting its URL or r
     if (spec === 'react') return { useState: initial => [initial, () => {}], useEffect: () => {} }
     if (spec === 'firebase/firestore') return api
     if (spec === '@/lib/firebase') return { db: {} }
+    if (spec === '@/lib/admin/refresh') return { refreshSite: async () => {} }
     throw new Error('Unexpected dependency: ' + spec)
   }
   vm.runInThisContext('(function(require,module,exports){' + compiled + '\n})', { filename })(requireMock, module, module.exports)
@@ -122,7 +123,7 @@ test('size comparison uses actual sale prices, volume and per-size availability'
   assert.equal(options[0].price, 2199)
   assert.equal(options[0].perMl, 73.3)
   assert.equal(options[1].available, false)
-  assert.equal(buying.money(options[0].perMl), 'Rs. 73.30')
+  assert.equal(buying.money(options[0].perMl), 'Rs 73')
 })
 test('comparison excludes invalid sizes and never divides by zero', () => {
   assert.deepEqual(buying.bottleOptions({ ...product, sizeVariants: [{ size: 0, price: 200, stock: 1 }] }), [])
@@ -139,59 +140,25 @@ test('no note pyramid is guessed from a product name or gender', () => {
   assert.deepEqual(buying.listedNotes({ fragranceNotes: { top: [' Rose ', '', 'Rose'], middle: [], base: ['Amber'] } }), { top: ['Rose'], middle: [], base: ['Amber'] })
 })
 
-function trackingFixture(addDoc) {
-  const auth = { currentUser: null }
-  const stats = { warnings: 0, firestoreCalls: 0 }
-  const filename = path.join(root, 'lib/tracking.ts')
-  const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
+test('payment and credential values never leave the browser through visitor tracking', async () => {
+  const sent = []
+  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, 'lib/tracking.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
   const module = { exports: {} }
-  const requireMock = spec => {
-    if (spec === '@/lib/firebase') return { db: {}, auth }
-    if (spec === '@/lib/tracking-access') return load('lib/tracking-access')
-    if (spec === 'firebase/firestore') return { collection: () => { stats.firestoreCalls++; return {} }, addDoc, serverTimestamp: () => 'timestamp' }
-    throw new Error('Unexpected dependency: ' + spec)
+  const store = new Map()
+  const sandbox = {
+    window: { location: { pathname: '/checkout', host: 'example.test' }, addEventListener() {} },
+    document: { referrer: '', addEventListener() {}, visibilityState: 'visible' },
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
+    fetch: async (url, options) => { sent.push(options.body); return {} },
   }
-  const logger = { warn: () => stats.warnings++, log() {}, error() {} }
-  vm.runInThisContext('(function(require,module,exports,console){' + compiled + '\n})', { filename })(requireMock, module, module.exports, logger)
-  return { api: module.exports, auth, stats }
-}
-test('denied interaction tracking stops repeat writes without throwing into shopping UI', async () => {
-  let attempts = 0
-  const fixture = trackingFixture(async () => { attempts++; throw { code: 'permission-denied' } })
-  assert.equal(await fixture.api.logCustomerInteraction({ email: '', interactionType: 'page_view' }), '')
-  assert.equal(await fixture.api.logCustomerInteraction({ email: '', interactionType: 'page_view' }), '')
-  assert.equal(attempts, 1)
-  assert.equal(fixture.stats.warnings, 1)
-})
-test('a late guest denial does not disable a newly signed-in identity', async () => {
-  let attempts = 0, rejectGuest
-  const fixture = trackingFixture(() => {
-    attempts++
-    if (attempts === 1) return new Promise((_resolve, reject) => { rejectGuest = reject })
-    return Promise.resolve({ id: 'accepted' })
-  })
-  const pending = fixture.api.logCustomerInteraction({ email: '', interactionType: 'page_view' })
-  fixture.auth.currentUser = { uid: 'signed-in-user' }
-  rejectGuest({ code: 'permission-denied' })
-  await pending
-  assert.equal(await fixture.api.logCustomerInteraction({ email: '', interactionType: 'page_view' }), 'accepted')
-  assert.equal(attempts, 2)
-})
-test('temporary network failures are not mistaken for permission denials', async () => {
-  let attempts = 0
-  const fixture = trackingFixture(async () => { attempts++; throw new Error('Network unavailable') })
-  await assert.rejects(fixture.api.logCustomerInteraction({ email: '', interactionType: 'page_view' }))
-  await assert.rejects(fixture.api.logCustomerInteraction({ email: '', interactionType: 'page_view' }))
-  assert.equal(attempts, 2)
-  assert.equal(fixture.stats.warnings, 0)
-})
-
-test('payment and credential field values never reach Firestore interaction tracking', async () => {
-  const fixture = trackingFixture(async () => { throw new Error('Must not write sensitive fields') })
-  for (const field of ['cardNumber', 'cardName', 'expiryDate', 'cvv', 'CVC', 'password', 'accessToken', 'iban', 'pin']) {
-    await fixture.api.trackFormFieldChange('', field, 'test-only-value', 'checkout', undefined, 'test-guest')
-  }
-  assert.equal(fixture.stats.firestoreCalls, 0)
+  const requireMock = spec => spec === '@/lib/referral' ? { getReferral: () => null } : load(spec.slice(2))
+  vm.runInThisContext('(function(require,module,exports,' + Object.keys(sandbox).join(',') + '){' + compiled + '\n})')(requireMock, module, module.exports, ...Object.values(sandbox))
+  const secrets = ['cardNumber', 'cardName', 'expiryDate', 'cvv', 'CVC', 'password', 'accessToken', 'iban', 'pin']
+  module.exports.trackFormSnapshot('checkout', { city: 'Lahore', ...Object.fromEntries(secrets.map(k => [k, 'must-stay-private'])) })
+  module.exports.flushTracking()
+  assert.equal(sent.length, 1)
+  assert.ok(sent[0].includes('Lahore'), 'ordinary fields are still tracked')
+  assert.ok(!sent[0].includes('must-stay-private'))
 })
 
 test('local Coffeeno model fallback is limited to its matching 50ml legacy source', () => {

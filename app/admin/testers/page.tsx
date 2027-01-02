@@ -3,6 +3,9 @@
 import { useState, useEffect } from "react"
 import { collection, query, where, onSnapshot, updateDoc, doc, deleteDoc, setDoc, serverTimestamp } from "firebase/firestore"
 import { db } from "@/lib/firebase"
+import Link from "next/link"
+import { refreshSite } from "@/lib/admin/refresh"
+import { UploadButton } from "@/components/admin/image-upload"
 import type { Product } from "@/lib/types"
 import { Plus, Edit, Trash2, AlertCircle, X, Check } from "lucide-react"
 
@@ -136,7 +139,7 @@ export default function AdminTesters() {
           inStock: parseInt(formData.quantity.toString()) > 0,
           sizeVariants: [
             {
-              size: 5,
+              size: parseInt(formData.testerSize.toString()),
               price: parseFloat(formData.price.toString()),
               stock: parseInt(formData.quantity.toString()),
             }
@@ -146,7 +149,8 @@ export default function AdminTesters() {
         }
 
         await setDoc(doc(db, "products", testerId), newTester)
-        setSuccessMsg("Tester added successfully! ✅")
+        void refreshSite("catalog")
+        setSuccessMsg("Tester added successfully!")
         
       } else if (selectedTester) {
         // Update existing tester
@@ -162,9 +166,11 @@ export default function AdminTesters() {
           imageUrl: formData.imageUrl,
           images: formData.imageUrl ? [formData.imageUrl] : [],
           inStock: parseInt(formData.quantity.toString()) > 0,
+          sizeVariants: [{ size: parseInt(formData.testerSize.toString()), price: parseFloat(formData.price.toString()), stock: parseInt(formData.quantity.toString()) }],
           updatedAt: serverTimestamp(),
         })
-        setSuccessMsg("Tester updated successfully! ✅")
+        void refreshSite("catalog")
+        setSuccessMsg("Tester updated successfully!")
       }
 
       setTimeout(() => {
@@ -184,8 +190,9 @@ export default function AdminTesters() {
     if (deleteConfirm === testerId) {
       try {
         await deleteDoc(doc(db, "products", testerId))
+        void refreshSite("catalog")
         setDeleteConfirm(null)
-        setSuccessMsg("Tester deleted successfully! ✅")
+        setSuccessMsg("Tester deleted successfully!")
       } catch (error) {
         console.error("Error deleting tester:", error)
         setError("Failed to delete tester")
@@ -200,8 +207,8 @@ export default function AdminTesters() {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-purple-500 border-t-transparent"></div>
-          <p className="mt-4 text-white font-semibold">Loading testers...</p>
+          <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-primary border-t-transparent"></div>
+          <p className="mt-4 text-foreground font-semibold">Loading testers...</p>
         </div>
       </div>
     )
@@ -213,12 +220,12 @@ export default function AdminTesters() {
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-white">Tester Products</h1>
-            <p className="text-slate-400 text-sm mt-2">Manage fragrance tester samples</p>
+            <h1 className="text-3xl font-bold text-foreground">Tester Products</h1>
+            <p className="text-muted-foreground text-sm mt-2">Manage fragrance tester samples</p>
           </div>
           <button
             onClick={handleOpenAddModal}
-            className="flex items-center gap-2 px-6 py-2 bg-accent text-black rounded-lg font-semibold hover:bg-accent/90 transition whitespace-nowrap"
+            className="flex items-center gap-2 px-6 py-2 bg-primary text-white rounded-lg font-semibold hover:bg-primary/90 transition whitespace-nowrap"
           >
             <Plus size={20} />
             Add New Tester
@@ -227,8 +234,8 @@ export default function AdminTesters() {
 
         {/* Instructions */}
         <div className="mb-6 p-4 bg-blue-500/10 border border-blue-500/30 rounded-lg">
-          <p className="text-blue-300 text-sm">
-            💡 Click "Add New Tester" to create a new fragrance sample product directly. Configure name, brand, quantity, and price.
+          <p className="text-blue-700 text-sm">
+            Click "Add New Tester" to create a new fragrance sample product directly. Configure name, brand, quantity, and price.
           </p>
         </div>
 
@@ -239,15 +246,15 @@ export default function AdminTesters() {
             placeholder="Search testers by name or brand..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-accent transition"
+            className="w-full px-4 py-2 bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary transition"
           />
         </div>
 
         {/* Error Alert */}
         {error && (
           <div className="mb-6 bg-red-500/10 border border-red-500/50 rounded-lg p-4 flex items-center gap-3">
-            <AlertCircle size={20} className="text-red-400" />
-            <p className="text-red-300">{error}</p>
+            <AlertCircle size={20} className="text-red-700" />
+            <p className="text-red-700">{error}</p>
           </div>
         )}
 
@@ -256,38 +263,38 @@ export default function AdminTesters() {
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-slate-700">
-                  <th className="px-4 py-3 text-left text-slate-300 font-semibold">Name</th>
-                  <th className="px-4 py-3 text-left text-slate-300 font-semibold">Brand</th>
-                  <th className="px-4 py-3 text-left text-slate-300 font-semibold">Stock</th>
-                  <th className="px-4 py-3 text-left text-slate-300 font-semibold">Price</th>
-                  <th className="px-4 py-3 text-left text-slate-300 font-semibold">Size</th>
-                  <th className="px-4 py-3 text-left text-slate-300 font-semibold">Actions</th>
+                <tr className="border-b border-border">
+                  <th className="px-4 py-3 text-left text-foreground font-semibold">Name</th>
+                  <th className="px-4 py-3 text-left text-foreground font-semibold">Brand</th>
+                  <th className="px-4 py-3 text-left text-foreground font-semibold">Stock</th>
+                  <th className="px-4 py-3 text-left text-foreground font-semibold">Price</th>
+                  <th className="px-4 py-3 text-left text-foreground font-semibold">Size</th>
+                  <th className="px-4 py-3 text-left text-foreground font-semibold">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredTesters.map((tester) => (
-                  <tr key={tester.id} className="border-b border-slate-800 hover:bg-slate-800/50 transition">
-                    <td className="px-4 py-3 text-white">{tester.name}</td>
-                    <td className="px-4 py-3 text-slate-300">{tester.brand}</td>
+                  <tr key={tester.id} className="border-b border-border hover:bg-secondary transition">
+                    <td className="px-4 py-3 text-foreground">{tester.name}</td>
+                    <td className="px-4 py-3 text-foreground">{tester.brand}</td>
                     <td className="px-4 py-3">
                       <span className={`px-3 py-1 rounded-full text-sm font-semibold ${
                         (tester.testerQuantity || 0) > 0
-                          ? "bg-green-500/20 text-green-300"
-                          : "bg-red-500/20 text-red-300"
+                          ? "bg-green-500/20 text-green-700"
+                          : "bg-red-500/20 text-red-700"
                       }`}>
                         {tester.testerQuantity || 0}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-slate-300">
+                    <td className="px-4 py-3 text-foreground">
                       {tester.price ? `PKR ${tester.price.toLocaleString()}` : "Free"}
                     </td>
-                    <td className="px-4 py-3 text-slate-300">{tester.testerSize || 5}ml</td>
+                    <td className="px-4 py-3 text-foreground">{tester.testerSize || 5}ml</td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
                         <button
                           onClick={() => handleEditTester(tester)}
-                          className="p-2 text-blue-400 hover:bg-blue-500/20 rounded-lg transition"
+                          className="p-2 text-blue-700 hover:bg-blue-500/20 rounded-lg transition"
                           title="Edit"
                         >
                           <Edit size={18} />
@@ -296,8 +303,8 @@ export default function AdminTesters() {
                           onClick={() => handleDeleteTester(tester.id)}
                           className={`p-2 rounded-lg transition ${
                             deleteConfirm === tester.id
-                              ? "bg-red-500/30 text-red-300"
-                              : "text-red-400 hover:bg-red-500/20"
+                              ? "bg-red-500/30 text-red-700"
+                              : "text-red-700 hover:bg-red-500/20"
                           }`}
                           title="Delete"
                         >
@@ -312,13 +319,13 @@ export default function AdminTesters() {
           </div>
         ) : (
           <div className="text-center py-12">
-            <p className="text-slate-400 text-lg mb-4">🎁 No testers available yet</p>
-            <p className="text-slate-500 text-sm mb-6">
+            <p className="text-muted-foreground text-lg mb-4">No testers available yet</p>
+            <p className="text-muted-foreground text-sm mb-6">
               Get started by creating your first tester product
             </p>
             <button
               onClick={handleOpenAddModal}
-              className="inline-block px-6 py-2 bg-accent text-black rounded-lg font-semibold hover:bg-accent/90 transition"
+              className="inline-block px-6 py-2 bg-primary text-white rounded-lg font-semibold hover:bg-primary/90 transition"
             >
               Create First Tester
             </button>
@@ -328,22 +335,22 @@ export default function AdminTesters() {
         {/* Success Alert */}
         {successMsg && (
           <div className="fixed bottom-6 right-6 bg-green-500/20 border border-green-500/50 rounded-lg p-4 flex items-center gap-3 max-w-sm">
-            <Check size={20} className="text-green-400" />
-            <p className="text-green-300">{successMsg}</p>
+            <Check size={20} className="text-green-700" />
+            <p className="text-green-700">{successMsg}</p>
           </div>
         )}
 
         {/* Add/Edit Modal */}
         {isModalOpen && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 overflow-y-auto">
-            <div className="bg-slate-800 border border-slate-700 rounded-lg p-6 max-w-2xl w-full my-8">
+            <div className="bg-card border border-border rounded-lg p-6 max-w-2xl w-full my-8">
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-white">
-                  {modalMode === "add" ? "🎁 Add New Tester" : "✏️ Edit Tester"}
+                <h2 className="text-2xl font-bold text-foreground">
+                  {modalMode === "add" ? "Add New Tester" : "Edit Tester"}
                 </h2>
                 <button
                   onClick={() => setIsModalOpen(false)}
-                  className="text-slate-400 hover:text-white transition"
+                  className="text-muted-foreground hover:text-foreground transition"
                 >
                   <X size={24} />
                 </button>
@@ -351,15 +358,15 @@ export default function AdminTesters() {
 
               {error && (
                 <div className="mb-4 bg-red-500/10 border border-red-500/50 rounded-lg p-4 flex items-center gap-3">
-                  <AlertCircle size={20} className="text-red-400" />
-                  <p className="text-red-300">{error}</p>
+                  <AlertCircle size={20} className="text-red-700" />
+                  <p className="text-red-700">{error}</p>
                 </div>
               )}
 
               <form onSubmit={handleSaveTester} className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-semibold text-slate-300 mb-2">
+                    <label className="block text-sm font-semibold text-foreground mb-2">
                       Product Name * 
                     </label>
                     <input
@@ -367,7 +374,7 @@ export default function AdminTesters() {
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       disabled={modalMode === "edit"}
-                      className={`w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded text-white focus:outline-none focus:border-accent transition ${
+                      className={`w-full px-4 py-2 bg-muted border border-border rounded text-foreground focus:outline-none focus:border-primary transition ${
                         modalMode === "edit" ? "cursor-not-allowed opacity-60" : ""
                       }`}
                       placeholder="e.g., Rose Elegance Tester"
@@ -376,27 +383,27 @@ export default function AdminTesters() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-300 mb-2">
+                    <label className="block text-sm font-semibold text-foreground mb-2">
                       Brand *
                     </label>
                     <input
                       type="text"
                       value={formData.brand}
                       onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
-                      className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded text-white focus:outline-none focus:border-accent transition"
+                      className="w-full px-4 py-2 bg-muted border border-border rounded text-foreground focus:outline-none focus:border-primary transition"
                       placeholder="e.g., BY12"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-300 mb-2">
+                    <label className="block text-sm font-semibold text-foreground mb-2">
                       Category
                     </label>
                     <select
                       value={formData.category}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                      className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded text-white focus:outline-none focus:border-accent transition"
+                      className="w-full px-4 py-2 bg-muted border border-border rounded text-foreground focus:outline-none focus:border-primary transition"
                     >
                       <option>Men</option>
                       <option>Women</option>
@@ -405,7 +412,7 @@ export default function AdminTesters() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-300 mb-2">
+                    <label className="block text-sm font-semibold text-foreground mb-2">
                       Price (PKR) - 0 for Free
                     </label>
                     <input
@@ -414,13 +421,13 @@ export default function AdminTesters() {
                       step="0.01"
                       value={formData.price}
                       onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
-                      className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded text-white focus:outline-none focus:border-accent transition"
+                      className="w-full px-4 py-2 bg-muted border border-border rounded text-foreground focus:outline-none focus:border-primary transition"
                       placeholder="0"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-300 mb-2">
+                    <label className="block text-sm font-semibold text-foreground mb-2">
                       Available Quantity
                     </label>
                     <input
@@ -428,13 +435,13 @@ export default function AdminTesters() {
                       min="0"
                       value={formData.quantity}
                       onChange={(e) => setFormData({ ...formData, quantity: parseInt(e.target.value) || 0 })}
-                      className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded text-white focus:outline-none focus:border-accent transition"
+                      className="w-full px-4 py-2 bg-muted border border-border rounded text-foreground focus:outline-none focus:border-primary transition"
                       placeholder="e.g., 100"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-300 mb-2">
+                    <label className="block text-sm font-semibold text-foreground mb-2">
                       Tester Size (ml)
                     </label>
                     <input
@@ -442,50 +449,51 @@ export default function AdminTesters() {
                       min="1"
                       value={formData.testerSize}
                       onChange={(e) => setFormData({ ...formData, testerSize: parseInt(e.target.value) || 5 })}
-                      className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded text-white focus:outline-none focus:border-accent transition"
+                      className="w-full px-4 py-2 bg-muted border border-border rounded text-foreground focus:outline-none focus:border-primary transition"
                       placeholder="e.g., 5"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-slate-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground mb-2">
                     Product Image URL
                   </label>
                   <input
                     type="url"
                     value={formData.imageUrl}
                     onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                    className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded text-white focus:outline-none focus:border-accent transition"
+                    className="w-full px-4 py-2 bg-muted border border-border rounded text-foreground focus:outline-none focus:border-primary transition"
                     placeholder="https://..."
                   />
+                  <div className="mt-2"><UploadButton multiple={false} onUploaded={([url]) => setFormData(f => ({ ...f, imageUrl: url }))}>Upload picture</UploadButton></div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-slate-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground mb-2">
                     Description
                   </label>
                   <textarea
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     rows={3}
-                    className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded text-white focus:outline-none focus:border-accent transition resize-none"
+                    className="w-full px-4 py-2 bg-muted border border-border rounded text-foreground focus:outline-none focus:border-primary transition resize-none"
                     placeholder="Describe the fragrance..."
                   />
                 </div>
 
-                <div className="flex gap-3 pt-6 border-t border-slate-700">
+                <div className="flex gap-3 pt-6 border-t border-border">
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg font-semibold hover:bg-slate-600 transition"
+                    className="flex-1 px-4 py-2 bg-muted text-foreground rounded-lg font-semibold hover:bg-secondary transition"
                     disabled={isSaving}
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 px-4 py-2 bg-accent text-black rounded-lg font-semibold hover:bg-accent/90 transition flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="flex-1 px-4 py-2 bg-primary text-white rounded-lg font-semibold hover:bg-primary/90 transition flex items-center justify-center gap-2 disabled:opacity-50"
                     disabled={isSaving}
                   >
                     {isSaving ? (

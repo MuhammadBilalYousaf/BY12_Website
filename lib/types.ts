@@ -10,6 +10,14 @@ export interface SizeVariant {
   modelUrl?: string // Public GLB for this size only
 }
 
+/** Website photos for one bottle size. Kept apart from the older image fields. */
+export interface SizeMedia {
+  cutout?: string
+  scene?: string
+  box?: string
+  gallery?: string[]
+}
+
 /** Scroll-story / note pyramid data for product craftsmanship experience */
 export interface FragranceNotes {
   top: string[]
@@ -29,6 +37,9 @@ export interface Product {
   testerQuantity?: number // Number of available tester samples
   testerSize?: number // Size of tester (usually 5ml)
   price: number // Default/base price (first size variant price)
+  media?: Record<string, SizeMedia>
+  /** Wall colour of this perfume's niche */
+  tone?: string
   originalPrice?: number
   onSale?: boolean
   salePrice?: number
@@ -127,6 +138,8 @@ export interface Deal {
   description: string
   includedItems?: string[]
   imageUrl: string
+  /** Website photo; replaces the older image when set */
+  cover?: string
   images?: string[]
   originalPrice: number
   dealPrice: number

@@ -2,8 +2,8 @@ import type { Product } from "@/lib/types"
 import { productStructuredData } from "@/lib/product-schema"
 import { jsonLd, BRAND_ALT_NAMES, SOCIAL_LINKS } from "@/lib/seo"
 
-export function CatalogProductSchema({ product, rating, reviewCount }: { product: Product; rating?: number; reviewCount?: number }) {
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(productStructuredData(product, rating, reviewCount)) }} />
+export function CatalogProductSchema({ product, rating, reviewCount, settings }: { product: Product; rating?: number; reviewCount?: number; settings?: { shippingFee: number; freeShippingOver: number } }) {
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(productStructuredData(product, rating, reviewCount, settings)) }} />
 }
 
 // JSON-LD Schema Components for SEO
@@ -29,7 +29,7 @@ export interface OrganizationSchemaProps {
 export function OrganizationSchema({
   name = "BY12",
   url = "https://www.bilalyousaf12.store",
-  logo = "https://www.bilalyousaf12.store/logo.png",
+  logo = "https://www.bilalyousaf12.store/brand/by12-icon-512.png",
   description = "Shop BY12 inspired perfumes for men and women in Pakistan. Compare fragrances, bottle sizes and testers.",
   email = "info.bilalyousaf12@gmail.com",
   phone = "+92 311 5318776",
@@ -294,7 +294,7 @@ export function BlogPostSchema({
       name: "BY12 Perfumes",
       logo: {
         "@type": "ImageObject",
-        url: "https://www.bilalyousaf12.store/logo.png"
+        url: "https://www.bilalyousaf12.store/brand/by12-icon-512.png"
       }
     },
     datePublished,

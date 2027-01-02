@@ -1,11 +1,12 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect } from "react"
 import Image from "next/image"
-import { X, Star, Wand2, Plus, Trash2, GripVertical, Image as ImageIcon } from "lucide-react"
+import { X, Star, Wand2, Plus, Trash2, GripVertical, FlaskConical } from "lucide-react"
 import type { Product } from "@/lib/types"
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage"
-import { storage } from "@/lib/firebase"
+import { api } from "@/lib/store-api"
+import { TONES } from "@/lib/world"
+import { ImageUpload, UploadButton } from "@/components/admin/image-upload"
 import RichTextEditor from "./rich-text-editor"
 import ProductModelField from "./product-model-field"
 import { isProductModelUrl } from "@/lib/product-model"
@@ -65,11 +66,10 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
   const [variantImageInputs, setVariantImageInputs] = useState<string[]>([""])
   const [isSaving, setIsSaving] = useState(false)
   const [isGenerating, setIsGenerating] = useState(false)
-  const [isUploading, setIsUploading] = useState(false)
-  const [uploadProgress, setUploadProgress] = useState(0)
+  const [media, setMedia] = useState<NonNullable<Product["media"]>>({})
+  const [tone, setTone] = useState("")
   const [error, setError] = useState("")
   const [newImageUrl, setNewImageUrl] = useState("")
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (product && mode === "edit") {
@@ -177,6 +177,8 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
       setSizeVariants([{ size: 50, price: 0, stock: 0, onSale: false, saleType: "percent", saleValue: 0, saleImageUrl: "", images: [], modelUrl: "" }])
       setVariantImageInputs([""])
     }
+    setMedia(mode === "edit" ? product?.media || {} : {})
+    setTone(mode === "edit" ? product?.tone || "" : "")
     setNewImageUrl("")
     setError("")
   }, [product, mode, isOpen])
@@ -191,23 +193,10 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
     setError("")
 
     try {
-      const response = await fetch("/api/generate-description", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+      const data = await api("/api/generate-description", {
           title: formData.name,
           existingDescription: formData.description,
-        }),
-      })
-
-      if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.error || "Failed to generate description")
-      }
-
-      const data = await response.json()
+        })
       setFormData({ 
         ...formData, 
         description: data.html,
@@ -223,100 +212,6 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
       console.error("Generation error:", err)
     } finally {
       setIsGenerating(false)
-    }
-  }
-
-  const handleImageFilesChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files || e.target.files.length === 0) return
-    const files = Array.from(e.target.files)
-    setIsUploading(true)
-    setUploadProgress(0)
-    setError("")
-
-    console.log(`📷 Starting upload of ${files.length} file(s) to Firebase Storage...`)
-    console.log("📦 Storage bucket:", storage.app.options.storageBucket)
-
-    try {
-      const uploadedUrls: string[] = []
-      
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i]
-        const fileName = `products/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`
-        console.log(`📤 Uploading file ${i + 1}/${files.length}: ${fileName} (${(file.size / 1024).toFixed(1)} KB)`)
-        
-        const storageRef = ref(storage, fileName)
-        
-        // Use uploadBytesResumable for progress tracking
-        const url = await new Promise<string>((resolve, reject) => {
-          const uploadTask = uploadBytesResumable(storageRef, file)
-          
-          // Timeout after 60 seconds
-          const timeout = setTimeout(() => {
-            uploadTask.cancel()
-            reject(new Error("Upload timed out after 60 seconds. Check Firebase Storage is enabled and rules allow writes."))
-          }, 60000)
-          
-          uploadTask.on('state_changed',
-            (snapshot) => {
-              const fileProgress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100
-              const totalProgress = ((i + fileProgress / 100) / files.length) * 100
-              setUploadProgress(Math.round(totalProgress))
-              console.log(`📊 Upload progress: ${fileProgress.toFixed(0)}% (${snapshot.state})`)
-            },
-            (error) => {
-              clearTimeout(timeout)
-              console.error("❌ Upload error:", error.code, error.message)
-              
-              let userMessage = "Upload failed: "
-              switch (error.code) {
-                case 'storage/unauthorized':
-                  userMessage += "Permission denied. Firebase Storage security rules need to allow writes. Go to Firebase Console → Storage → Rules and set: allow read, write: if true;"
-                  break
-                case 'storage/canceled':
-                  userMessage += "Upload was cancelled or timed out."
-                  break
-                case 'storage/retry-limit-exceeded':
-                  userMessage += "Upload failed after retries. Check your internet connection."
-                  break
-                case 'storage/bucket-not-found':
-                  userMessage += "Storage bucket not found. Enable Firebase Storage in Firebase Console."
-                  break
-                default:
-                  userMessage += error.message || error.code
-              }
-              reject(new Error(userMessage))
-            },
-            async () => {
-              clearTimeout(timeout)
-              try {
-                const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref)
-                console.log(`✅ Upload complete! URL: ${downloadUrl.substring(0, 80)}...`)
-                resolve(downloadUrl)
-              } catch (urlError: any) {
-                console.error("❌ Failed to get download URL:", urlError)
-                reject(new Error("Upload succeeded but failed to get URL: " + urlError.message))
-              }
-            }
-          )
-        })
-        
-        uploadedUrls.push(url)
-      }
-      
-      console.log(`✅ All ${uploadedUrls.length} images uploaded successfully!`)
-      setFormData(prev => ({
-        ...prev,
-        images: [...prev.images, ...uploadedUrls],
-        imageUrl: prev.images.length === 0 ? uploadedUrls[0] : prev.imageUrl,
-      }))
-    } catch (err: any) {
-      console.error("❌ Image upload failed:", err)
-      setError(err.message || "Failed to upload image(s)")
-    } finally {
-      setIsUploading(false)
-      setUploadProgress(0)
-      // Reset file input
-      if (fileInputRef.current) fileInputRef.current.value = ""
     }
   }
 
@@ -369,19 +264,10 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
     setIsGenerating(true)
     setError("")
     try {
-      const response = await fetch("/api/generate-description", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const data = await api("/api/generate-description", {
           title: formData.name,
           type: "altText"
-        }),
-      })
-      if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.error || "Failed to generate alt text")
-      }
-      const data = await response.json()
+        })
       setFormData({ ...formData, altText: data.altText || "" })
     } catch (err: any) {
       setError(err.message || "Failed to generate alt text")
@@ -454,7 +340,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
         if (formData.isTester) {
           updates.size = formData.testerSize
           updates.stock = formData.testerQuantity
-          updates.price = 0 // Testers are always free
+          updates.price = variant.price
         }
         return { ...variant, ...updates }
       }
@@ -488,6 +374,8 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
       size: baseSize,
       stock: totalStock,
       sizeVariants: updatedVariants,
+      media: Object.fromEntries(updatedVariants.map(v => [String(v.size), Object.fromEntries(Object.entries(media[String(v.size)] || {}).filter(([, x]) => x && x.length))]).filter(([, m]) => Object.keys(m).length)),
+      tone,
       inStock: totalStock > 0,
       imageUrl: finalVariantImages[0] || "",
       images: finalVariantImages,
@@ -503,8 +391,6 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
       fragranceIngredients: parseCommaList(fragranceIngredientsRaw),
     }
 
-    console.log("💾 Saving product with sizeVariants:", productData.sizeVariants)
-    console.log("📊 Total stock:", totalStock)
 
     const result = await onSave(productData)
     
@@ -586,60 +472,19 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
     })
   }
 
-  const renderSizeVariants = () => (
-    sizeVariants.map((variant, index) => (
-      <div key={index} className="flex gap-4">
-        <input
-          type="number"
-          value={variant.size}
-          onChange={(e) => handleSizeVariantChange(index, "size", parseInt(e.target.value, 10))}
-          placeholder="Size (ml)"
-        />
-        <input
-          type="number"
-          value={variant.price}
-          onChange={(e) => handleSizeVariantChange(index, "price", parseInt(e.target.value, 10))}
-          placeholder="Price"
-        />
-        <input
-          type="number"
-          value={variant.stock}
-          onChange={(e) => handleSizeVariantChange(index, "stock", parseInt(e.target.value, 10))}
-          placeholder="Stock"
-        />
-        <select
-          value={variant.saleType}
-          onChange={(e) => handleSizeVariantChange(index, "saleType", e.target.value)}
-        >
-          <option value="percent">Percent</option>
-          <option value="amount">Amount</option>
-        </select>
-        <input
-          type="number"
-          value={variant.saleValue}
-          onChange={(e) => handleSizeVariantChange(index, "saleValue", parseInt(e.target.value, 10))}
-          placeholder="Sale Value"
-        />
-        <button onClick={() => handleSizeVariantChange(index, "onSale", !variant.onSale)}>
-          {variant.onSale ? "Remove Sale" : "Add Sale"}
-        </button>
-      </div>
-    ))
-  )
-
   if (!isOpen) return null
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-slate-800 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+      <div className="bg-card rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-slate-700">
-          <h2 className="text-2xl font-bold text-white">
+        <div className="flex items-center justify-between p-6 border-b border-border">
+          <h2 className="text-2xl font-bold text-foreground">
             {mode === "add" ? "Add New Product" : "Edit Product"}
           </h2>
           <button
             onClick={onClose}
-            className="p-2 text-gray-400 hover:text-white transition"
+            className="p-2 text-muted-foreground hover:text-foreground transition"
           >
             <X size={24} />
           </button>
@@ -648,46 +493,46 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="bg-red-500/10 border border-red-500/50 rounded-lg p-4 text-red-200">
+            <div className="bg-red-500/10 border border-red-500/50 rounded-lg p-4 text-red-700">
               {error}
             </div>
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">
+              <label className="block text-sm font-semibold text-foreground mb-2">
                 Product Name *
               </label>
               <input
                 type="text"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">
+              <label className="block text-sm font-semibold text-foreground mb-2">
                 Brand *
               </label>
               <input
                 type="text"
                 value={formData.brand}
                 onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">
+              <label className="block text-sm font-semibold text-foreground mb-2">
                 Category *
               </label>
               <select
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <option>Men</option>
                 <option>Women</option>
@@ -698,7 +543,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
             {/* Size Variants Section */}
             <div className="md:col-span-2">
               <div className="flex items-center justify-between mb-3">
-                <label className="block text-sm font-semibold text-gray-300">
+                <label className="block text-sm font-semibold text-foreground">
                   Size Variants (ml), Prices (Rs.) & Stock *
                 </label>
                 <button
@@ -710,7 +555,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                     ])
                     setVariantImageInputs((prev) => [...prev, ""])
                   }}
-                  className="flex items-center gap-1 px-3 py-1 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 transition"
+                  className="flex items-center gap-1 px-3 py-1 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 transition"
                 >
                   <Plus size={16} />
                   Add Size
@@ -718,9 +563,9 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
               </div>
               <div className="space-y-3">
                 {sizeVariants.map((variant, index) => (
-                  <div key={index} className="flex items-center gap-3 p-3 bg-slate-700/50 rounded-lg border border-slate-600">
+                  <div key={index} className="flex items-center gap-3 p-3 bg-muted rounded-lg border border-border">
                     <div className="flex-1">
-                      <label className="block text-xs text-gray-400 mb-1">Size (ml)</label>
+                      <label className="block text-xs text-muted-foreground mb-1">Size (ml)</label>
                       <input
                         type="number"
                         value={variant.size || ''}
@@ -729,13 +574,13 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                           newVariants[index].size = parseInt(e.target.value) || 0
                           setSizeVariants(newVariants)
                         }}
-                        className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        className="w-full px-3 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                         min="1"
                         placeholder="e.g. 50"
                       />
                     </div>
                     <div className="flex-1">
-                      <label className="block text-xs text-gray-400 mb-1">Price (Rs.)</label>
+                      <label className="block text-xs text-muted-foreground mb-1">Price (Rs.)</label>
                       <input
                         type="number"
                         value={variant.price || ''}
@@ -744,14 +589,14 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                           newVariants[index].price = parseFloat(e.target.value) || 0
                           setSizeVariants(newVariants)
                         }}
-                        className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        className="w-full px-3 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                         min="0"
                         step="0.01"
                         placeholder="e.g. 2500"
                       />
                     </div>
                     <div className="flex-1">
-                      <label className="block text-xs text-gray-400 mb-1">Stock</label>
+                      <label className="block text-xs text-muted-foreground mb-1">Stock</label>
                       <input
                         type="number"
                         value={variant.stock || ''}
@@ -760,22 +605,22 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                           newVariants[index].stock = parseInt(e.target.value) || 0
                           setSizeVariants(newVariants)
                         }}
-                        className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        className="w-full px-3 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                         min="0"
                         placeholder="e.g. 10"
                       />
                     </div>
                     <div className="flex-[1.2]">
-                      <label className="block text-xs text-gray-400 mb-1">Sale</label>
+                      <label className="block text-xs text-muted-foreground mb-1">Sale</label>
                       <div className="flex items-center gap-2 mb-2">
                         <input
                           id={`sale-toggle-${index}`}
                           type="checkbox"
                           checked={Boolean(variant.onSale)}
                           onChange={(e) => handleSizeVariantChange(index, "onSale", e.target.checked)}
-                          className="h-4 w-4 rounded border-slate-600 text-purple-500 focus:ring-purple-500"
+                          className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
                         />
-                        <label htmlFor={`sale-toggle-${index}`} className="text-xs text-gray-300">
+                        <label htmlFor={`sale-toggle-${index}`} className="text-xs text-foreground">
                           On Sale
                         </label>
                       </div>
@@ -784,7 +629,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                           value={variant.saleType ?? "percent"}
                           onChange={(e) => handleSizeVariantChange(index, "saleType", e.target.value)}
                           disabled={!variant.onSale}
-                          className="w-24 px-2 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
+                          className="w-24 px-2 py-2 bg-muted border border-border rounded-lg text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
                         >
                           <option value="percent">Percent</option>
                           <option value="amount">Amount</option>
@@ -797,7 +642,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                           min="0"
                           step="1"
                           disabled={!variant.onSale}
-                          className="flex-1 px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
+                          className="flex-1 px-3 py-2 bg-muted border border-border rounded-lg text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
                         />
                       </div>
                       <input
@@ -806,7 +651,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                         onChange={(e) => handleSizeVariantChange(index, "saleImageUrl", e.target.value)}
                         placeholder="Sale image URL (optional)"
                         disabled={!variant.onSale}
-                        className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
+                        className="w-full px-3 py-2 bg-muted border border-border rounded-lg text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
                       />
 
                       <div className="mt-2 space-y-2">
@@ -822,12 +667,12 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                               }
                             }}
                             placeholder="Variant image URL"
-                            className="flex-1 px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-500"
+                            className="flex-1 px-3 py-2 bg-muted border border-border rounded-lg text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary"
                           />
                           <button
                             type="button"
                             onClick={() => handleAddVariantImage(index)}
-                            className="px-2 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition text-xs"
+                            className="px-2 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition text-xs"
                           >
                             Add
                           </button>
@@ -836,7 +681,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                         {(variant.images?.length ?? 0) > 0 && (
                           <div className="grid grid-cols-3 gap-2">
                             {variant.images?.map((img, imgIndex) => (
-                              <div key={`${img}-${imgIndex}`} className="relative rounded border border-slate-600 overflow-hidden bg-slate-800">
+                              <div key={`${img}-${imgIndex}`} className="relative rounded border border-border overflow-hidden bg-card">
                                 <div className="aspect-square relative">
                                   <Image
                                     src={img}
@@ -850,7 +695,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                                     <button
                                       type="button"
                                       onClick={() => handleMoveVariantImage(index, imgIndex, imgIndex - 1)}
-                                      className="px-1 py-0.5 text-[10px] bg-slate-700 text-white rounded"
+                                      className="px-1 py-0.5 text-[10px] bg-muted text-foreground rounded"
                                     >
                                       ←
                                     </button>
@@ -859,7 +704,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                                     <button
                                       type="button"
                                       onClick={() => handleMoveVariantImage(index, imgIndex, imgIndex + 1)}
-                                      className="px-1 py-0.5 text-[10px] bg-slate-700 text-white rounded"
+                                      className="px-1 py-0.5 text-[10px] bg-muted text-foreground rounded"
                                     >
                                       →
                                     </button>
@@ -886,7 +731,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                           setSizeVariants(newVariants)
                           setVariantImageInputs((prev) => prev.filter((_, i) => i !== index))
                         }}
-                        className="p-2 text-red-400 hover:text-red-300 hover:bg-red-500/20 rounded-lg transition mt-5"
+                        className="p-2 text-red-700 hover:text-red-700 hover:bg-red-500/20 rounded-lg transition mt-5"
                       >
                         <Trash2 size={18} />
                       </button>
@@ -894,32 +739,57 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                   </div>
                 ))}
               </div>
-              <p className="text-xs text-gray-500 mt-2">
+              <p className="text-xs text-muted-foreground mt-2">
                 Add multiple sizes with different prices and stock levels. The first size will be the default.
               </p>
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2">
+              <label className="block text-sm font-semibold text-foreground mb-2">
                 Status
               </label>
               <select
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as "Active" | "Out of Stock" })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <option>Active</option>
                 <option>Out of Stock</option>
               </select>
             </div>
 
+            {/* Website photos */}
+            <div className="md:col-span-2 rounded-lg border border-border p-4">
+              <p className="font-semibold text-foreground">Website photos</p>
+              <p className="mb-4 text-sm text-muted-foreground">These appear on the shop first. Each size has its own, because the bottles look different.</p>
+              <div className="space-y-6">
+                {sizeVariants.filter(v => v.size > 0).map((v, i) => {
+                  const key = String(v.size)
+                  const set = (field: "scene" | "box" | "cutout") => (url: string) => setMedia(m => ({ ...m, [key]: { ...m[key], [field]: url } }))
+                  return (
+                    <div key={`${key}-${i}`}>
+                      <p className="mb-2 text-sm font-semibold text-foreground">{v.size}ml</p>
+                      <div className="grid grid-cols-3 gap-3">
+                        <ImageUpload label="Main photo" hint="Bottle in the niche, 4:5" value={media[key]?.scene || ""} onChange={set("scene")} />
+                        <ImageUpload label="With box" hint="Second photo, 4:5" value={media[key]?.box || ""} onChange={set("box")} />
+                        <ImageUpload label="Cutout" hint="Bottle only, clear background" value={media[key]?.cutout || ""} onChange={set("cutout")} fit="contain" />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+              <label className="mt-5 block text-sm font-semibold text-foreground">Wall colour
+                <select value={tone} onChange={e => setTone(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-muted px-4 py-2 font-normal"><option value="">Choose for me</option>{TONES.map(t => <option key={t} value={t}>{t[0].toUpperCase() + t.slice(1)}</option>)}</select>
+              </label>
+            </div>
+
             {/* Multiple Images Section */}
             <div className="md:col-span-2">
               <div className="flex items-center justify-between mb-3">
-                <label className="block text-sm font-semibold text-gray-300">
+                <label className="block text-sm font-semibold text-foreground">
                   Product Images
                 </label>
-                <span className="text-xs text-gray-400">
+                <span className="text-xs text-muted-foreground">
                   {formData.images.length} image{formData.images.length !== 1 ? 's' : ''} • First image is primary
                 </span>
               </div>
@@ -931,8 +801,8 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                     <div
                       key={index}
                       className={`relative group rounded-lg overflow-hidden border-2 ${
-                        index === 0 ? 'border-purple-500' : 'border-slate-600'
-                      } bg-slate-700`}
+                        index === 0 ? 'border-primary' : 'border-border'
+                      } bg-muted`}
                     >
                       <div className="aspect-square relative">
                         <Image
@@ -943,7 +813,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                         />
                       </div>
                       {index === 0 && (
-                        <div className="absolute top-1 left-1 bg-purple-600 text-white text-[10px] px-1.5 py-0.5 rounded font-semibold">
+                        <div className="absolute top-1 left-1 bg-primary text-white text-[10px] px-1.5 py-0.5 rounded font-semibold">
                           Primary
                         </div>
                       )}
@@ -953,7 +823,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                           <button
                             type="button"
                             onClick={() => handleMoveImage(index, index - 1)}
-                            className="p-1.5 bg-slate-700 text-white rounded hover:bg-slate-600 transition text-xs"
+                            className="p-1.5 bg-muted text-foreground rounded hover:bg-secondary transition text-xs"
                             title="Move left"
                           >
                             ←
@@ -963,7 +833,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                           <button
                             type="button"
                             onClick={() => handleMoveImage(index, index + 1)}
-                            className="p-1.5 bg-slate-700 text-white rounded hover:bg-slate-600 transition text-xs"
+                            className="p-1.5 bg-muted text-foreground rounded hover:bg-secondary transition text-xs"
                             title="Move right"
                           >
                             →
@@ -990,50 +860,24 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                   value={newImageUrl}
                   onChange={(e) => setNewImageUrl(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddImageUrl() } }}
-                  className="flex-1 px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm"
+                  className="flex-1 px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary text-sm"
                   placeholder="Paste image URL and click Add..."
                 />
                 <button
                   type="button"
                   onClick={handleAddImageUrl}
-                  className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition text-sm font-medium flex items-center gap-1"
+                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition text-sm font-medium flex items-center gap-1"
                 >
                   <Plus size={16} /> Add
                 </button>
               </div>
 
-              {/* Upload Images */}
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isUploading}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition ${
-                    isUploading
-                      ? 'bg-slate-600 text-gray-400 cursor-not-allowed'
-                      : 'bg-slate-700 border border-slate-600 text-white hover:bg-slate-600'
-                  }`}
-                >
-                  <ImageIcon size={16} />
-                  {isUploading ? `Uploading... ${uploadProgress}%` : 'Upload Images'}
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={handleImageFilesChange}
-                  className="hidden"
-                />
-                <p className="text-xs text-gray-500">
-                  Upload multiple images or add URLs. Drag to reorder.
-                </p>
-              </div>
+              <UploadButton onUploaded={urls => setFormData(prev => ({ ...prev, images: [...prev.images, ...urls], imageUrl: prev.images[0] || urls[0] }))} />
             </div>
 
             <div className="md:col-span-2">
               <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-semibold text-gray-300">
+                <label className="block text-sm font-semibold text-foreground">
                   Description
                 </label>
                 <button
@@ -1042,8 +886,8 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                   disabled={isGenerating || !formData.name.trim()}
                   className={`flex items-center gap-2 px-3 py-1 rounded-lg text-sm font-medium transition ${
                     isGenerating || !formData.name.trim()
-                      ? 'bg-slate-600 text-gray-400 cursor-not-allowed opacity-50'
-                      : 'bg-purple-600 text-white hover:bg-purple-700'
+                      ? 'bg-secondary text-muted-foreground cursor-not-allowed opacity-50'
+                      : 'bg-primary text-white hover:bg-primary/90'
                   }`}
                 >
                   <Wand2 size={16} />
@@ -1068,70 +912,70 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
 
             {/* Fragrance Story */}
             <div className="md:col-span-2">
-              <h3 className="text-lg font-semibold text-white mb-2">Fragrance Story</h3>
-              <p className="text-xs text-gray-400 mb-4">
+              <h3 className="text-lg font-semibold text-foreground mb-2">Fragrance Story</h3>
+              <p className="text-xs text-muted-foreground mb-4">
                 Comma-separated. Used in the product scroll story.
               </p>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground mb-2">
                     Fragrance Line
                   </label>
                   <input
                     type="text"
                     value={formData.fragranceLine}
                     onChange={(e) => setFormData({ ...formData, fragranceLine: e.target.value })}
-                    className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder="A short poetic line for the fragrance chapter"
                   />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-sm font-semibold text-gray-300 mb-2">
+                    <label className="block text-sm font-semibold text-foreground mb-2">
                       Top Notes
                     </label>
                     <input
                       type="text"
                       value={formData.topNotes}
                       onChange={(e) => setFormData({ ...formData, topNotes: e.target.value })}
-                      className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                       placeholder="Bergamot, Black Pepper"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-semibold text-gray-300 mb-2">
+                    <label className="block text-sm font-semibold text-foreground mb-2">
                       Middle Notes
                     </label>
                     <input
                       type="text"
                       value={formData.middleNotes}
                       onChange={(e) => setFormData({ ...formData, middleNotes: e.target.value })}
-                      className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                       placeholder="Rose, Jasmine"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-semibold text-gray-300 mb-2">
+                    <label className="block text-sm font-semibold text-foreground mb-2">
                       Base Notes
                     </label>
                     <input
                       type="text"
                       value={formData.baseNotes}
                       onChange={(e) => setFormData({ ...formData, baseNotes: e.target.value })}
-                      className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                       placeholder="Oud, Amber, Musk"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground mb-2">
                     Fragrance Ingredients
                   </label>
                   <input
                     type="text"
                     value={formData.fragranceIngredients}
                     onChange={(e) => setFormData({ ...formData, fragranceIngredients: e.target.value })}
-                    className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder="Rose, Oud, Amber, Vanilla"
                   />
                 </div>
@@ -1140,7 +984,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
 
             <div className="md:col-span-2">
               <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-semibold text-gray-300">
+                <label className="block text-sm font-semibold text-foreground">
                   Alt Text (for image)
                 </label>
                 <button
@@ -1149,8 +993,8 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                   disabled={isGenerating || !formData.name.trim()}
                   className={`flex items-center gap-2 px-3 py-1 rounded-lg text-sm font-medium transition ${
                     isGenerating || !formData.name.trim()
-                      ? 'bg-slate-600 text-gray-400 cursor-not-allowed opacity-50'
-                      : 'bg-purple-600 text-white hover:bg-purple-700'
+                      ? 'bg-secondary text-muted-foreground cursor-not-allowed opacity-50'
+                      : 'bg-primary text-white hover:bg-primary/90'
                   }`}
                 >
                   <Wand2 size={16} />
@@ -1161,33 +1005,33 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                 type="text"
                 value={formData.altText}
                 onChange={(e) => setFormData({ ...formData, altText: e.target.value })}
-                className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 placeholder="Describe the image for accessibility"
               />
             </div>
 
             {/* SEO & Meta Information */}
             <div className="md:col-span-2">
-              <h3 className="text-lg font-semibold text-white mb-4">SEO & Meta Information</h3>
+              <h3 className="text-lg font-semibold text-foreground mb-4">SEO & Meta Information</h3>
               
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground mb-2">
                     Meta Title
                   </label>
                   <input
                     type="text"
                     value={formData.metaTitle}
                     onChange={(e) => setFormData({ ...formData, metaTitle: e.target.value })}
-                    className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder="Leave empty to use product name"
                     maxLength={60}
                   />
-                  <p className="text-xs text-gray-400 mt-1">{formData.metaTitle.length}/60 characters</p>
+                  <p className="text-xs text-muted-foreground mt-1">{formData.metaTitle.length}/60 characters</p>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground mb-2">
                     Meta Description
                   </label>
                   <RichTextEditor
@@ -1196,45 +1040,45 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                     placeholder="Brief description for search engines..."
                     rows={3}
                   />
-                  <p className="text-xs text-gray-400 mt-1">Recommended: 150-160 characters for best SEO results</p>
+                  <p className="text-xs text-muted-foreground mt-1">Recommended: 150-160 characters for best SEO results</p>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground mb-2">
                     Keywords
                   </label>
                   <input
                     type="text"
                     value={formData.keywords}
                     onChange={(e) => setFormData({ ...formData, keywords: e.target.value })}
-                    className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder="perfume, fragrance, luxury, men"
                   />
-                  <p className="text-xs text-gray-400 mt-1">Comma-separated keywords</p>
+                  <p className="text-xs text-muted-foreground mt-1">Comma-separated keywords</p>
                 </div>
               </div>
             </div>
 
             {/* Open Graph Settings */}
             <div className="md:col-span-2">
-              <h3 className="text-lg font-semibold text-white mb-4">Open Graph Settings</h3>
+              <h3 className="text-lg font-semibold text-foreground mb-4">Open Graph Settings</h3>
               
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground mb-2">
                     OG Title
                   </label>
                   <input
                     type="text"
                     value={formData.ogTitle}
                     onChange={(e) => setFormData({ ...formData, ogTitle: e.target.value })}
-                    className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder="Title for social media sharing"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground mb-2">
                     OG Description
                   </label>
                   <RichTextEditor
@@ -1249,17 +1093,17 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
 
             {/* Featured Toggle */}
             <div className="md:col-span-2">
-              <div className="flex items-center justify-between p-4 bg-slate-700 rounded-lg border border-slate-600">
+              <div className="flex items-center justify-between p-4 bg-muted rounded-lg border border-border">
                 <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-lg ${formData.featured ? 'bg-yellow-500/20' : 'bg-slate-600'}`}>
+                  <div className={`p-2 rounded-lg ${formData.featured ? 'bg-yellow-500/20' : 'bg-secondary'}`}>
                     <Star 
                       size={20} 
-                      className={formData.featured ? 'text-yellow-400 fill-yellow-400' : 'text-gray-400'} 
+                      className={formData.featured ? 'text-yellow-800 fill-yellow-400' : 'text-muted-foreground'} 
                     />
                   </div>
                   <div>
-                    <p className="text-white font-semibold">Featured Product</p>
-                    <p className="text-sm text-gray-400">
+                    <p className="text-foreground font-semibold">Featured Product</p>
+                    <p className="text-sm text-muted-foreground">
                       Display this product on the home page
                     </p>
                   </div>
@@ -1268,7 +1112,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                   type="button"
                   onClick={() => setFormData({ ...formData, featured: !formData.featured })}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    formData.featured ? 'bg-purple-600' : 'bg-slate-600'
+                    formData.featured ? 'bg-primary' : 'bg-secondary'
                   }`}
                 >
                   <span
@@ -1282,14 +1126,14 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
 
             {/* Tester Product Toggle */}
             <div className="md:col-span-2">
-              <div className="flex items-center justify-between p-4 bg-slate-700 rounded-lg border border-slate-600">
+              <div className="flex items-center justify-between p-4 bg-muted rounded-lg border border-border">
                 <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-lg ${formData.isTester ? 'bg-amber-500/20' : 'bg-slate-600'}`}>
-                    <span className="text-2xl">🎁</span>
+                  <div className={`p-2 rounded-lg ${formData.isTester ? 'bg-amber-500/20' : 'bg-secondary'}`}>
+                    <FlaskConical size={22} aria-hidden="true" />
                   </div>
                   <div>
-                    <p className="text-white font-semibold">Tester/Sample Product</p>
-                    <p className="text-sm text-gray-400">
+                    <p className="text-foreground font-semibold">Tester/Sample Product</p>
+                    <p className="text-sm text-muted-foreground">
                       Mark this as a free fragrance sample/tester
                     </p>
                   </div>
@@ -1308,7 +1152,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                     }
                   }}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    formData.isTester ? 'bg-purple-600' : 'bg-slate-600'
+                    formData.isTester ? 'bg-primary' : 'bg-secondary'
                   }`}
                 >
                   <span
@@ -1321,9 +1165,9 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
 
               {/* Tester Configuration */}
               {formData.isTester && (
-                <div className="md:col-span-2 mt-4 p-4 bg-slate-700/50 rounded-lg border border-amber-500/30 space-y-4">
+                <div className="md:col-span-2 mt-4 p-4 bg-muted rounded-lg border border-amber-500/30 space-y-4">
                   <div>
-                    <label className="block text-sm font-semibold text-gray-300 mb-2">
+                    <label className="block text-sm font-semibold text-foreground mb-2">
                       Available Tester Quantity
                     </label>
                     <input
@@ -1339,14 +1183,14 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                           ...prev.slice(1),
                         ])
                       }}
-                      className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                       placeholder="e.g. 100"
                     />
-                    <p className="text-xs text-gray-400 mt-1">Number of tester samples available</p>
+                    <p className="text-xs text-muted-foreground mt-1">Number of tester samples available</p>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-gray-300 mb-2">
+                    <label className="block text-sm font-semibold text-foreground mb-2">
                       Tester Size (ml)
                     </label>
                     <input
@@ -1362,14 +1206,14 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
                           ...prev.slice(1),
                         ])
                       }}
-                      className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      className="w-full px-4 py-2 bg-muted border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                       placeholder="e.g. 5"
                     />
-                    <p className="text-xs text-gray-400 mt-1">Standard tester size (usually 5ml)</p>
+                    <p className="text-xs text-muted-foreground mt-1">Standard tester size (usually 5ml)</p>
                   </div>
 
-                  <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded text-amber-200 text-sm">
-                    💡 Set the product price to 0 for completely free testers, or set a price if there's a cost
+                  <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded text-amber-800 text-sm">
+                    Set the product price to 0 for completely free testers, or set a price if there's a cost
                   </div>
                 </div>
               )}
@@ -1381,7 +1225,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition"
+              className="px-6 py-2 bg-muted text-foreground rounded-lg hover:bg-secondary transition"
               disabled={isSaving}
             >
               Cancel
@@ -1389,7 +1233,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product, mode }:
             <button
               type="submit"
               disabled={isSaving}
-              className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition disabled:opacity-50"
+              className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition disabled:opacity-50"
             >
               {isSaving ? "Saving..." : mode === "add" ? "Add Product" : "Save Changes"}
             </button>

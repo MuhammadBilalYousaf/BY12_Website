@@ -132,7 +132,6 @@ export default function InteractionDetailPage() {
         title: "Success",
         description: "Follow-up note saved successfully",
       })
-      console.log("Follow-up note saved for interaction:", interaction.id)
     } catch (error) {
       console.error("Error saving notes:", error)
       const errorMessage = error instanceof Error ? error.message : "Failed to save notes"
@@ -163,7 +162,6 @@ export default function InteractionDetailPage() {
         title: "Success",
         description: "Note deleted successfully",
       })
-      console.log("Note deleted for interaction:", interaction.id)
     } catch (error) {
       console.error("Error deleting note:", error)
       const errorMessage = error instanceof Error ? error.message : "Failed to delete note"
@@ -200,7 +198,7 @@ export default function InteractionDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-96 bg-slate-900 min-h-screen">
+      <div className="flex items-center justify-center h-96 bg-muted min-h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-accent"></div>
       </div>
     )
@@ -208,11 +206,11 @@ export default function InteractionDetailPage() {
 
   if (!interaction) {
     return (
-      <div className="text-center py-12 bg-slate-900 min-h-screen">
-        <p className="text-slate-400 mb-4">Interaction not found</p>
+      <div className="text-center py-12 bg-muted min-h-screen">
+        <p className="text-muted-foreground mb-4">Interaction not found</p>
         <button
           onClick={() => router.back()}
-          className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition"
+          className="px-4 py-2 bg-muted hover:bg-secondary text-foreground rounded-lg transition"
         >
           Go Back
         </button>
@@ -221,18 +219,18 @@ export default function InteractionDetailPage() {
   }
 
   return (
-    <div className="space-y-6 p-8 bg-slate-900 min-h-screen">
+    <div className="space-y-6 p-8 bg-muted min-h-screen">
         {/* Header */}
         <div className="flex items-center gap-4">
           <button
             onClick={() => router.back()}
-            className="p-2 hover:bg-slate-700 rounded-lg transition"
+            className="p-2 hover:bg-secondary rounded-lg transition"
           >
-            <ArrowLeft className="w-5 h-5 text-slate-400" />
+            <ArrowLeft className="w-5 h-5 text-muted-foreground" />
           </button>
           <div>
-            <h1 className="text-3xl font-bold text-white">Customer Interaction Details</h1>
-            <p className="text-slate-400 text-sm">View and manage customer follow-ups</p>
+            <h1 className="text-3xl font-bold text-foreground">Customer Interaction Details</h1>
+            <p className="text-muted-foreground text-sm">View and manage customer follow-ups</p>
           </div>
         </div>
 
@@ -240,61 +238,61 @@ export default function InteractionDetailPage() {
           {/* Main Details */}
           <div className="lg:col-span-2 space-y-6">
             {/* Customer Info Card */}
-            <div className="bg-slate-800/50 rounded-lg border border-slate-700 p-6">
-              <h2 className="text-xl font-bold text-white mb-4">Customer Information</h2>
+            <div className="bg-card rounded-lg border border-border p-6">
+              <h2 className="text-xl font-bold text-foreground mb-4">Customer Information</h2>
               <div className="space-y-4">
                 <div>
-                  <p className="text-slate-400 text-sm mb-1">Email</p>
+                  <p className="text-muted-foreground text-sm mb-1">Email</p>
                   <div className="flex items-center gap-2">
-                    <p className="text-white font-mono">{interaction.email}</p>
+                    <p className="text-foreground font-mono">{interaction.email}</p>
                     <button
                       onClick={copyEmail}
-                      className="p-1.5 hover:bg-slate-700 rounded transition"
+                      className="p-1.5 hover:bg-secondary rounded transition"
                       title="Copy email"
                     >
-                      {copied ? <CheckCircle className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4 text-slate-400 hover:text-slate-300" />}
+                      {copied ? <CheckCircle className="w-4 h-4 text-green-700" /> : <Copy className="w-4 h-4 text-muted-foreground hover:text-foreground" />}
                     </button>
                   </div>
                 </div>
 
                 {interaction.name && (
                   <div>
-                    <p className="text-slate-400 text-sm mb-1">Name</p>
-                    <p className="text-white">{interaction.name}</p>
+                    <p className="text-muted-foreground text-sm mb-1">Name</p>
+                    <p className="text-foreground">{interaction.name}</p>
                   </div>
                 )}
 
                 {interaction.phone && (
                   <div>
-                    <p className="text-slate-400 text-sm mb-1">Phone</p>
-                    <p className="text-white">{interaction.phone}</p>
+                    <p className="text-muted-foreground text-sm mb-1">Phone</p>
+                    <p className="text-foreground">{interaction.phone}</p>
                   </div>
                 )}
 
                 {interaction.customerId && (
                   <div>
-                    <p className="text-slate-400 text-sm mb-1">Customer ID</p>
-                    <p className="text-white font-mono text-sm">{interaction.customerId}</p>
+                    <p className="text-muted-foreground text-sm mb-1">Customer ID</p>
+                    <p className="text-foreground font-mono text-sm">{interaction.customerId}</p>
                   </div>
                 )}
               </div>
             </div>
 
             {/* Interaction Details */}
-            <div className="bg-slate-800/50 rounded-lg border border-slate-700 p-6">
-              <h2 className="text-xl font-bold text-white mb-4">Interaction Details</h2>
+            <div className="bg-card rounded-lg border border-border p-6">
+              <h2 className="text-xl font-bold text-foreground mb-4">Interaction Details</h2>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-slate-400 text-sm mb-1">Type</p>
-                  <p className="text-white font-semibold">{getInteractionTypeLabel(interaction.interactionType)}</p>
+                  <p className="text-muted-foreground text-sm mb-1">Type</p>
+                  <p className="text-foreground font-semibold">{getInteractionTypeLabel(interaction.interactionType)}</p>
                 </div>
                 
                 <div>
-                  <p className="text-slate-400 text-sm mb-1">Status</p>
+                  <p className="text-muted-foreground text-sm mb-1">Status</p>
                   <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium border ${
                     interaction.converted
-                      ? "bg-green-500/20 text-green-400 border-green-500/30"
-                      : "bg-yellow-500/20 text-yellow-400 border-yellow-500/30"
+                      ? "bg-green-500/20 text-green-700 border-green-500/30"
+                      : "bg-yellow-500/20 text-yellow-800 border-yellow-500/30"
                   }`}>
                     {interaction.converted ? "Converted" : "Pending"}
                   </span>
@@ -302,19 +300,19 @@ export default function InteractionDetailPage() {
 
                 {interaction.converted && interaction.conversionType && (
                   <div className="col-span-2">
-                    <p className="text-slate-400 text-sm mb-1">Conversion Type</p>
-                    <p className="text-white">{getConversionTypeLabel(interaction.conversionType)}</p>
+                    <p className="text-muted-foreground text-sm mb-1">Conversion Type</p>
+                    <p className="text-foreground">{getConversionTypeLabel(interaction.conversionType)}</p>
                   </div>
                 )}
 
                 {interaction.fieldNames && interaction.fieldNames.length > 0 && (
                   <div className="col-span-2">
-                    <p className="text-slate-400 text-sm mb-2">Fields Filled ({interaction.fieldsCount})</p>
+                    <p className="text-muted-foreground text-sm mb-2">Fields Filled ({interaction.fieldsCount})</p>
                     <div className="flex flex-wrap gap-2">
                       {interaction.fieldNames.map((field) => (
                         <span
                           key={field}
-                          className="inline-block px-2 py-1 bg-slate-700/50 rounded text-xs text-slate-200 capitalize"
+                          className="inline-block px-2 py-1 bg-muted rounded text-xs text-foreground capitalize"
                         >
                           {field}
                         </span>
@@ -325,57 +323,57 @@ export default function InteractionDetailPage() {
 
                 {interaction.productName && (
                   <div>
-                    <p className="text-slate-400 text-sm mb-1">Product</p>
-                    <p className="text-white">{interaction.productName}</p>
+                    <p className="text-muted-foreground text-sm mb-1">Product</p>
+                    <p className="text-foreground">{interaction.productName}</p>
                   </div>
                 )}
 
                 {interaction.quantity && (
                   <div>
-                    <p className="text-slate-400 text-sm mb-1">Quantity</p>
-                    <p className="text-white">{interaction.quantity}</p>
+                    <p className="text-muted-foreground text-sm mb-1">Quantity</p>
+                    <p className="text-foreground">{interaction.quantity}</p>
                   </div>
                 )}
 
                 {interaction.orderTotal && (
                   <div>
-                    <p className="text-slate-400 text-sm mb-1">Order Total</p>
-                    <p className="text-white font-semibold">Rs. {interaction.orderTotal}</p>
+                    <p className="text-muted-foreground text-sm mb-1">Order Total</p>
+                    <p className="text-foreground font-semibold">Rs. {interaction.orderTotal}</p>
                   </div>
                 )}
 
                 {interaction.paymentMethod && (
                   <div>
-                    <p className="text-slate-400 text-sm mb-1">Payment Method</p>
-                    <p className="text-white">{interaction.paymentMethod}</p>
+                    <p className="text-muted-foreground text-sm mb-1">Payment Method</p>
+                    <p className="text-foreground">{interaction.paymentMethod}</p>
                   </div>
                 )}
               </div>
             </div>
 
             {/* Timeline */}
-            <div className="bg-slate-800/50 rounded-lg border border-slate-700 p-6">
-              <h2 className="text-xl font-bold text-white mb-4">Timeline</h2>
+            <div className="bg-card rounded-lg border border-border p-6">
+              <h2 className="text-xl font-bold text-foreground mb-4">Timeline</h2>
               <div className="space-y-4">
                 <div className="flex gap-4">
                   <div className="flex flex-col items-center">
-                    <Clock className="w-4 h-4 text-blue-400" />
-                    <div className="w-0.5 h-8 bg-slate-700 mt-2"></div>
+                    <Clock className="w-4 h-4 text-blue-700" />
+                    <div className="w-0.5 h-8 bg-muted mt-2"></div>
                   </div>
                   <div>
-                    <p className="text-slate-400 text-sm">Started</p>
-                    <p className="text-white">{formatDate(interaction.startedAt)}</p>
+                    <p className="text-muted-foreground text-sm">Started</p>
+                    <p className="text-foreground">{formatDate(interaction.startedAt)}</p>
                   </div>
                 </div>
                 
                 {interaction.lastActivityAt && (
                   <div className="flex gap-4">
                     <div>
-                      <Calendar className="w-4 h-4 text-green-400" />
+                      <Calendar className="w-4 h-4 text-green-700" />
                     </div>
                     <div>
-                      <p className="text-slate-400 text-sm">Last Activity</p>
-                      <p className="text-white">{formatDate(interaction.lastActivityAt)}</p>
+                      <p className="text-muted-foreground text-sm">Last Activity</p>
+                      <p className="text-foreground">{formatDate(interaction.lastActivityAt)}</p>
                     </div>
                   </div>
                 )}
@@ -387,13 +385,13 @@ export default function InteractionDetailPage() {
           <div className="space-y-6">
             {/* Form Fields (if available) */}
             {interaction.fieldsFilled && Object.keys(interaction.fieldsFilled).length > 0 && (
-              <div className="bg-slate-800/50 rounded-lg border border-slate-700 p-6">
-                <h3 className="font-bold text-white mb-4">Form Data</h3>
+              <div className="bg-card rounded-lg border border-border p-6">
+                <h3 className="font-bold text-foreground mb-4">Form Data</h3>
                 <div className="space-y-3">
                   {Object.entries(interaction.fieldsFilled).map(([key, value]) => (
                     <div key={key}>
-                      <p className="text-slate-400 text-xs uppercase mb-1">{key}</p>
-                      <p className="text-white text-sm break-words">{String(value)}</p>
+                      <p className="text-muted-foreground text-xs uppercase mb-1">{key}</p>
+                      <p className="text-foreground text-sm break-words">{String(value)}</p>
                     </div>
                   ))}
                 </div>
@@ -401,8 +399,8 @@ export default function InteractionDetailPage() {
             )}
 
             {/* Notes Section */}
-            <div className="bg-slate-800/50 rounded-lg border border-slate-700 p-6 space-y-4">
-              <h3 className="font-bold text-white mb-4">Follow-up Notes</h3>
+            <div className="bg-card rounded-lg border border-border p-6 space-y-4">
+              <h3 className="font-bold text-foreground mb-4">Follow-up Notes</h3>
               
               {/* Input Area */}
               <div className="space-y-3">
@@ -411,12 +409,12 @@ export default function InteractionDetailPage() {
                   onChange={(e) => setFormNotes(e.target.value)}
                   placeholder="Add notes for follow-up..."
                   rows={4}
-                  className="w-full px-3 py-2 bg-slate-700/50 border border-slate-600 rounded-lg text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/50"
+                  className="w-full px-3 py-2 bg-muted border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent/50"
                 />
                 <button
                   onClick={saveNotes}
                   disabled={savingNotes}
-                  className="w-full px-4 py-2 bg-accent hover:bg-accent/90 text-slate-900 rounded-lg font-semibold transition disabled:opacity-50"
+                  className="w-full px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-lg font-semibold transition disabled:opacity-50"
                 >
                   {savingNotes ? "Saving..." : "Save Note"}
                 </button>
@@ -424,8 +422,8 @@ export default function InteractionDetailPage() {
 
               {/* Notes History */}
               {notesHistory.length > 0 && (
-                <div className="mt-6 pt-6 border-t border-slate-600">
-                  <h4 className="font-semibold text-white mb-4 text-sm">Notes History ({notesHistory.length})</h4>
+                <div className="mt-6 pt-6 border-t border-border">
+                  <h4 className="font-semibold text-foreground mb-4 text-sm">Notes History ({notesHistory.length})</h4>
                   <div className="max-h-96 overflow-y-auto space-y-3 pr-2">
                     {notesHistory.map((note, index) => {
                       const noteDatetime = note.timestamp instanceof Timestamp 
@@ -434,21 +432,21 @@ export default function InteractionDetailPage() {
                       const formattedTime = noteDatetime.toLocaleDateString() + " " + noteDatetime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
                       
                       return (
-                        <div key={index} className="bg-slate-700/30 rounded-lg p-3 border border-slate-600 group hover:border-slate-500 transition">
+                        <div key={index} className="bg-muted rounded-lg p-3 border border-border group hover:border-border transition">
                           <div className="flex justify-between items-start gap-2 mb-2">
                             <span className="text-xs text-accent font-semibold">Note #{notesHistory.length - index}</span>
                             <div className="flex items-center gap-2">
-                              <span className="text-xs text-slate-400">{formattedTime}</span>
+                              <span className="text-xs text-muted-foreground">{formattedTime}</span>
                               <button
                                 onClick={() => deleteNote(index)}
                                 className="p-1 hover:bg-red-500/20 rounded transition opacity-0 group-hover:opacity-100"
                                 title="Delete note"
                               >
-                                <Trash2 className="w-3.5 h-3.5 text-red-400 hover:text-red-300" />
+                                <Trash2 className="w-3.5 h-3.5 text-red-700 hover:text-red-700" />
                               </button>
                             </div>
                           </div>
-                          <p className="text-white text-sm whitespace-pre-wrap break-words">{note.text}</p>
+                          <p className="text-foreground text-sm whitespace-pre-wrap break-words">{note.text}</p>
                         </div>
                       )
                     })}
@@ -457,19 +455,19 @@ export default function InteractionDetailPage() {
               )}
 
               {notesHistory.length === 0 && formNotes === "" && (
-                <div className="text-center py-4 text-slate-400 text-sm">
+                <div className="text-center py-4 text-muted-foreground text-sm">
                   No notes yet. Add your first follow-up note above.
                 </div>
               )}
             </div>
 
             {/* Actions */}
-            <div className="bg-slate-800/50 rounded-lg border border-slate-700 p-6">
-              <h3 className="font-bold text-white mb-4">Actions</h3>
+            <div className="bg-card rounded-lg border border-border p-6">
+              <h3 className="font-bold text-foreground mb-4">Actions</h3>
               <div className="space-y-2">
                 <a
                   href={`mailto:${interaction.email}`}
-                  className="flex items-center gap-2 px-4 py-2 bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/30 text-blue-400 rounded-lg transition"
+                  className="flex items-center gap-2 px-4 py-2 bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/30 text-blue-700 rounded-lg transition"
                 >
                   <Mail className="w-4 h-4" />
                   Send Email
@@ -479,22 +477,22 @@ export default function InteractionDetailPage() {
 
             {/* Stats Card */}
             <div className="bg-accent/10 rounded-lg border border-accent/30 p-6">
-              <h3 className="font-bold text-white mb-4">Quick Stats</h3>
+              <h3 className="font-bold text-foreground mb-4">Quick Stats</h3>
               <div className="space-y-3">
                 <div className="flex justify-between">
-                  <span className="text-slate-300 text-sm">Interaction Type</span>
-                  <span className="text-white font-semibold">{getInteractionTypeLabel(interaction.interactionType)}</span>
+                  <span className="text-foreground text-sm">Interaction Type</span>
+                  <span className="text-foreground font-semibold">{getInteractionTypeLabel(interaction.interactionType)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-300 text-sm">Status</span>
-                  <span className={interaction.converted ? "text-green-400 font-semibold" : "text-yellow-400 font-semibold"}>
+                  <span className="text-foreground text-sm">Status</span>
+                  <span className={interaction.converted ? "text-green-700 font-semibold" : "text-yellow-800 font-semibold"}>
                     {interaction.converted ? "Converted" : "Pending"}
                   </span>
                 </div>
                 {interaction.fieldsCount && (
                   <div className="flex justify-between">
-                    <span className="text-slate-300 text-sm">Fields Filled</span>
-                    <span className="text-white font-semibold">{interaction.fieldsCount}</span>
+                    <span className="text-foreground text-sm">Fields Filled</span>
+                    <span className="text-foreground font-semibold">{interaction.fieldsCount}</span>
                   </div>
                 )}
               </div>
@@ -504,22 +502,22 @@ export default function InteractionDetailPage() {
 
         {/* Related Interactions */}
         {relatedInteractions.length > 0 && (
-          <div className="bg-slate-800/50 rounded-lg border border-slate-700 p-6">
-            <h2 className="text-xl font-bold text-white mb-4">Related Interactions ({relatedInteractions.length})</h2>
+          <div className="bg-card rounded-lg border border-border p-6">
+            <h2 className="text-xl font-bold text-foreground mb-4">Related Interactions ({relatedInteractions.length})</h2>
             <div className="space-y-3">
               {relatedInteractions.map((related) => (
                 <Link
                   key={related.id}
                   href={`/admin/customer-interactions/${related.id}`}
-                  className="block p-4 bg-slate-700/50 hover:bg-slate-700 border border-slate-600 rounded-lg transition"
+                  className="block p-4 bg-muted hover:bg-secondary border border-border rounded-lg transition"
                 >
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-white font-semibold">{getInteractionTypeLabel(related.interactionType)}</span>
-                    <span className={`text-xs font-medium ${related.converted ? "text-green-400" : "text-yellow-400"}`}>
+                    <span className="text-foreground font-semibold">{getInteractionTypeLabel(related.interactionType)}</span>
+                    <span className={`text-xs font-medium ${related.converted ? "text-green-700" : "text-yellow-800"}`}>
                       {related.converted ? "Converted" : "Pending"}
                     </span>
                   </div>
-                  <p className="text-slate-400 text-sm">{formatDate(related.createdAt)}</p>
+                  <p className="text-muted-foreground text-sm">{formatDate(related.createdAt)}</p>
                 </Link>
               ))}
             </div>

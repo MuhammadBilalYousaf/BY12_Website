@@ -152,14 +152,14 @@ export default function CustomerTracking() {
 
   return (
     <div className="min-h-screen">
-      <header className="bg-slate-800 border-b border-slate-700 px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+      <header className="bg-card border-b border-border px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2"><Users size={22} /> Customer Tracking</h1>
-          <p className="text-xs sm:text-sm text-gray-400 mt-1">One record per person: every form they filled (sent or not), products seen, cart and orders.</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-foreground flex items-center gap-2"><Users size={22} /> Customer Tracking</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-1">One record per person: every form they filled (sent or not), products seen, cart and orders.</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={load} className="flex items-center gap-1 px-3 py-2 text-sm text-gray-200 bg-slate-700 hover:bg-slate-600 rounded-lg"><RefreshCw size={14} /> Refresh</button>
-          <button onClick={exportCsv} disabled={!filtered.length} className="flex items-center gap-1 px-3 py-2 text-sm text-white bg-purple-600 hover:bg-purple-500 disabled:opacity-40 rounded-lg"><Download size={14} /> Export CSV</button>
+          <button onClick={load} className="flex items-center gap-1 px-3 py-2 text-sm text-foreground bg-muted hover:bg-secondary rounded-lg"><RefreshCw size={14} /> Refresh</button>
+          <button onClick={exportCsv} disabled={!filtered.length} className="flex items-center gap-1 px-3 py-2 text-sm text-white bg-primary hover:bg-primary/90 disabled:opacity-40 rounded-lg"><Download size={14} /> Export CSV</button>
         </div>
       </header>
 
@@ -167,23 +167,23 @@ export default function CustomerTracking() {
         <div className="flex flex-wrap gap-2">
           {statusTabs.map(s => (
             <button key={s} onClick={() => setStatus(s)}
-              className={`px-3 py-1.5 rounded-full text-sm border ${status === s ? "bg-purple-600 border-purple-500 text-white" : "bg-slate-800 border-slate-700 text-gray-300 hover:bg-slate-700"}`}>
+              className={`px-3 py-1.5 rounded-full text-sm border ${status === s ? "bg-primary border-primary text-white" : "bg-card border-border text-foreground hover:bg-secondary"}`}>
               {s === "known" ? "Known people" : s === "all" ? "All visitors" : STATUS_INFO[s].label} <span className="opacity-70">({counts[s] || 0})</span>
             </button>
           ))}
         </div>
 
-        <div className="bg-slate-800 rounded-lg p-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="bg-card rounded-lg p-4 grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email, phone, city, message..."
-              className="w-full pl-9 pr-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-gray-400" />
+              className="w-full pl-9 pr-3 py-2 bg-muted border border-border rounded-lg text-foreground placeholder:text-muted-foreground" />
           </div>
-          <select value={formFilter} onChange={e => setFormFilter(e.target.value)} className="px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white" aria-label="Form">
+          <select value={formFilter} onChange={e => setFormFilter(e.target.value)} className="px-3 py-2 bg-muted border border-border rounded-lg text-foreground" aria-label="Form">
             <option value="all">Any form</option>
             {Object.entries(FORM_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-          <select value={days} onChange={e => setDays(Number(e.target.value))} className="px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white" aria-label="Period">
+          <select value={days} onChange={e => setDays(Number(e.target.value))} className="px-3 py-2 bg-muted border border-border rounded-lg text-foreground" aria-label="Period">
             <option value={1}>Active today</option>
             <option value={7}>Last 7 days</option>
             <option value={30}>Last 30 days</option>
@@ -192,22 +192,22 @@ export default function CustomerTracking() {
           </select>
         </div>
 
-        {error && <div className="bg-red-500/10 border border-red-500/30 text-red-300 rounded-lg p-4 text-sm">{error}</div>}
+        {error && <div className="bg-red-500/10 border border-red-500/30 text-red-700 rounded-lg p-4 text-sm">{error}</div>}
 
         {loading ? (
-          <div className="p-10 text-center"><div className="inline-block animate-spin rounded-full h-10 w-10 border-4 border-purple-500 border-t-transparent" /></div>
+          <div className="p-10 text-center"><div className="inline-block animate-spin rounded-full h-10 w-10 border-4 border-primary border-t-transparent" /></div>
         ) : filtered.length === 0 ? (
-          <div className="bg-slate-800 rounded-lg p-10 text-center text-gray-400">No visitors match these filters.</div>
+          <div className="bg-card rounded-lg p-10 text-center text-muted-foreground">No visitors match these filters.</div>
         ) : (
           <div className="space-y-2">
             {filtered.map(p => {
               const isOpen = open === p.key
               return (
-                <div key={p.key} className="bg-slate-800 rounded-lg border border-slate-700">
+                <div key={p.key} className="bg-card rounded-lg border border-border">
                   <button onClick={() => setOpen(isOpen ? null : p.key)} className="w-full text-left p-4 flex flex-wrap items-center gap-3">
                     <div className="flex-1 min-w-[200px]">
-                      <p className="text-white font-semibold">{p.name || p.email || p.phone || <span className="text-gray-400 font-normal">Anonymous visitor</span>}</p>
-                      <p className="text-xs text-gray-400 flex flex-wrap gap-x-3">
+                      <p className="text-foreground font-semibold">{p.name || p.email || p.phone || <span className="text-muted-foreground font-normal">Anonymous visitor</span>}</p>
+                      <p className="text-xs text-muted-foreground flex flex-wrap gap-x-3">
                         {p.email && <span className="flex items-center gap-1"><Mail size={11} />{p.email}</span>}
                         {p.phone && <span className="flex items-center gap-1"><Phone size={11} />{p.phone}</span>}
                         {p.city && <span className="flex items-center gap-1"><MapPin size={11} />{p.city}</span>}
@@ -216,65 +216,65 @@ export default function CustomerTracking() {
                     <span className={`px-2.5 py-1 rounded-full text-xs border ${STATUS_INFO[p.status].color}`}>{STATUS_INFO[p.status].label}</span>
                     <div className="flex flex-wrap gap-1">
                       {p.forms.map(f => (
-                        <span key={f.type} className={`px-2 py-0.5 rounded text-xs ${f.rec.status === "submitted" ? "bg-blue-500/15 text-blue-300" : "bg-amber-500/15 text-amber-300"}`}>
+                        <span key={f.type} className={`px-2 py-0.5 rounded text-xs ${f.rec.status === "submitted" ? "bg-blue-500/15 text-blue-700" : "bg-amber-500/15 text-amber-800"}`}>
                           {FORM_LABELS[f.type] || f.type}{f.rec.status === "submitted" ? " ✓" : " · not sent"}
                         </span>
                       ))}
                     </div>
-                    <span className="text-xs text-gray-400 w-24 text-right">{ago(p.lastSeen)}</span>
-                    {isOpen ? <ChevronUp size={18} className="text-gray-400" /> : <ChevronDown size={18} className="text-gray-400" />}
+                    <span className="text-xs text-muted-foreground w-24 text-right">{ago(p.lastSeen)}</span>
+                    {isOpen ? <ChevronUp size={18} className="text-muted-foreground" /> : <ChevronDown size={18} className="text-muted-foreground" />}
                   </button>
 
                   {isOpen && (
-                    <div className="border-t border-slate-700 p-4 grid grid-cols-1 lg:grid-cols-3 gap-4 text-sm">
+                    <div className="border-t border-border p-4 grid grid-cols-1 lg:grid-cols-3 gap-4 text-sm">
                       <div className="lg:col-span-2 space-y-3">
-                        {p.forms.length === 0 && <p className="text-gray-400">No forms filled.</p>}
+                        {p.forms.length === 0 && <p className="text-muted-foreground">No forms filled.</p>}
                         {p.forms.map(f => (
-                          <div key={f.type} className="bg-slate-900/50 rounded-lg p-3">
+                          <div key={f.type} className="bg-muted rounded-lg p-3">
                             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                              <p className="text-white font-semibold flex items-center gap-2"><FileText size={14} />{FORM_LABELS[f.type] || f.type}</p>
-                              <p className="text-xs text-gray-400">
+                              <p className="text-foreground font-semibold flex items-center gap-2"><FileText size={14} />{FORM_LABELS[f.type] || f.type}</p>
+                              <p className="text-xs text-muted-foreground">
                                 {f.rec.status === "submitted" ? `Sent ${fmt(f.rec.submittedAt)}${(f.rec.submissions || 0) > 1 ? ` (${f.rec.submissions} times)` : ""}` : `Not sent · last typed ${fmt(f.rec.updatedAt)}`}
                               </p>
                             </div>
                             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
                               {Object.entries(f.rec.fields).map(([k, v]) => (
                                 <div key={k} className={k === "message" ? "sm:col-span-2" : ""}>
-                                  <dt className="text-xs text-gray-500">{k}</dt>
-                                  <dd className="text-gray-200 break-words whitespace-pre-wrap">{v}</dd>
+                                  <dt className="text-xs text-muted-foreground">{k}</dt>
+                                  <dd className="text-foreground break-words whitespace-pre-wrap">{v}</dd>
                                 </div>
                               ))}
                             </dl>
                           </div>
                         ))}
                         {(p.orders.length > 0 || p.cart.length > 0 || p.products.length > 0) && (
-                          <div className="bg-slate-900/50 rounded-lg p-3 space-y-2">
-                            {p.orders.length > 0 && <p className="text-gray-200"><ShoppingBag size={14} className="inline mr-1" />Orders: {p.orders.map(o => `${o.orderId} (Rs. ${o.total})`).join(", ")} · total Rs. {p.totalSpent.toLocaleString()}</p>}
-                            {p.cart.length > 0 && <p className="text-gray-200">In cart now: {p.cart.map(c => `${c.name} ×${c.quantity}`).join(", ")}</p>}
-                            {p.products.length > 0 && <p className="text-gray-300"><Eye size={14} className="inline mr-1" />Viewed: {p.products.map(x => `${x.name}${x.views > 1 ? ` (${x.views}×)` : ""}`).join(", ")}</p>}
+                          <div className="bg-muted rounded-lg p-3 space-y-2">
+                            {p.orders.length > 0 && <p className="text-foreground"><ShoppingBag size={14} className="inline mr-1" />Orders: {p.orders.map(o => `${o.orderId} (Rs. ${o.total})`).join(", ")} · total Rs. {p.totalSpent.toLocaleString()}</p>}
+                            {p.cart.length > 0 && <p className="text-foreground">In cart now: {p.cart.map(c => `${c.name} ×${c.quantity}`).join(", ")}</p>}
+                            {p.products.length > 0 && <p className="text-foreground"><Eye size={14} className="inline mr-1" />Viewed: {p.products.map(x => `${x.name}${x.views > 1 ? ` (${x.views}×)` : ""}`).join(", ")}</p>}
                           </div>
                         )}
                       </div>
                       <div className="space-y-3">
-                        <div className="bg-slate-900/50 rounded-lg p-3 text-xs text-gray-300 space-y-1">
+                        <div className="bg-muted rounded-lg p-3 text-xs text-foreground space-y-1">
                           <p>First seen: {fmt(p.firstSeen)}</p>
                           <p>Last seen: {fmt(p.lastSeen)}</p>
                           <p>Visits: {p.visits} · Pages viewed: {p.pageViews}</p>
                           {p.device && <p>Device: {p.device}</p>}
                           {p.landingPage && <p>First page: {p.landingPage}</p>}
                           {p.referrer && <p className="break-all">Came from: {p.referrer}</p>}
-                          {p.refCode && <p>Influencer code: <span className="text-amber-300">{p.refCode}</span></p>}
+                          {p.refCode && <p>Influencer code: <span className="text-amber-800">{p.refCode}</span></p>}
                           {p.ids.length > 1 && <p>{p.ids.length} devices/browsers merged</p>}
                         </div>
-                        <div className="bg-slate-900/50 rounded-lg p-3">
-                          <p className="text-white font-semibold mb-2 text-xs uppercase tracking-wider">Activity</p>
+                        <div className="bg-muted rounded-lg p-3">
+                          <p className="text-foreground font-semibold mb-2 text-xs uppercase tracking-wider">Activity</p>
                           <ul className="space-y-1 max-h-64 overflow-y-auto text-xs">
                             {p.timeline.map((t, i) => (
-                              <li key={i} className="flex gap-2"><span className="text-gray-500 shrink-0 w-28">{fmt(t.at)}</span><span className="text-gray-200">{t.label}</span></li>
+                              <li key={i} className="flex gap-2"><span className="text-muted-foreground shrink-0 w-28">{fmt(t.at)}</span><span className="text-foreground">{t.label}</span></li>
                             ))}
                           </ul>
                         </div>
-                        <button onClick={() => remove(p)} className="flex items-center gap-1 text-xs text-red-400 hover:text-red-300"><Trash2 size={12} /> Delete this record</button>
+                        <button onClick={() => remove(p)} className="flex items-center gap-1 text-xs text-red-700 hover:text-red-700"><Trash2 size={12} /> Delete this record</button>
                       </div>
                     </div>
                   )}
@@ -283,7 +283,7 @@ export default function CustomerTracking() {
             })}
           </div>
         )}
-        <p className="text-xs text-gray-500">Showing {filtered.length} of {people.length} people. Tracking in this format started on {new Date(2026, 11, 17).toLocaleDateString()}; older activity is not shown here.</p>
+        <p className="text-xs text-muted-foreground">Showing {filtered.length} of {people.length} people. Tracking in this format started on {new Date(2026, 11, 17).toLocaleDateString()}; older activity is not shown here.</p>
       </main>
     </div>
   )

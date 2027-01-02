@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { adminDb } from "@/lib/firebase-admin"
+import { tooBig, tooMany } from "@/lib/server/soft-limit"
 import { TrackEvent, VisitorProfile } from "@/lib/visitor-profile"
 import { applyEvents } from "@/lib/visitor-merge"
 
@@ -18,6 +19,7 @@ function deviceFrom(ua: string) {
 }
 
 export async function POST(request: NextRequest) {
+  if (tooBig(request, 64_000) || tooMany(request, "track", 120, 600)) return NextResponse.json({ ok: false }, { status: 429 })
   try {
     const body = await request.json().catch(() => null)
     const visitorId = str(body?.visitorId, 80)

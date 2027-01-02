@@ -1,13 +1,16 @@
 import type { Product } from "@/lib/types"
 import { absoluteUrl, plainText } from "@/lib/seo"
 import { variantPrice } from "@/lib/product-pricing"
+import { photosFor } from "@/lib/world"
+import type { StoreSettings } from "@/lib/store-settings"
 
-export function productStructuredData(product: Product, rating = product.rating, reviewCount = product.reviews) {
+export function productStructuredData(product: Product, rating = product.rating, reviewCount = product.reviews, settings?: Pick<StoreSettings, "shippingFee" | "freeShippingOver">) {
+  const pictures = (size?: number) => { const list = photosFor(product, size); return (list.length ? list : ["/brand/share-home.jpg"]).map(u => absoluteUrl(u)) }
   const url = absoluteUrl(`/product/${product.id}`)
   const common = {
     name: product.name,
     description: plainText(product.description || product.name).slice(0, 500),
-    image: absoluteUrl(product.imageUrl || product.images?.[0] || "/logo.png"),
+    image: pictures(product.isTester ? product.size : product.sizeVariants?.[0]?.size || product.size),
     brand: { "@type": "Brand", name: product.brand || "BY12" },
     category: product.category,
     ...(rating && reviewCount && rating >= 1 && rating <= 5 && reviewCount > 0 ? {
@@ -15,7 +18,9 @@ export function productStructuredData(product: Product, rating = product.rating,
     } : {}),
   }
   function offer(price: number, stock: boolean, offerUrl: string) {
-    return { "@type": "Offer", price, priceCurrency: "PKR", availability: stock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", url: offerUrl, seller: { "@type": "Organization", "@id": absoluteUrl("/#organization"), name: "BY12 Perfumes" } }
+    return { "@type": "Offer", price, priceCurrency: "PKR", availability: stock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", url: offerUrl, itemCondition: "https://schema.org/NewCondition",
+      ...(settings ? { shippingDetails: { "@type": "OfferShippingDetails", shippingRate: { "@type": "MonetaryAmount", value: price > settings.freeShippingOver ? 0 : settings.shippingFee, currency: "PKR" }, shippingDestination: { "@type": "DefinedRegion", addressCountry: "PK" }, deliveryTime: { "@type": "ShippingDeliveryTime", handlingTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 2, unitCode: "DAY" }, transitTime: { "@type": "QuantitativeValue", minValue: 3, maxValue: 5, unitCode: "DAY" } } } } : {}),
+      seller: { "@type": "Organization", "@id": absoluteUrl("/#organization"), name: "BY12 Perfumes" } }
   }
   const variants = product.isTester ? [] : product.sizeVariants || []
   if (variants.length > 1) {
@@ -24,8 +29,7 @@ export function productStructuredData(product: Product, rating = product.rating,
       ...common, productGroupID: product.id, variesBy: "https://schema.org/size",
       hasVariant: variants.map(variant => {
         const variantUrl = `${url}?size=${variant.size}`
-        const image = (variant.onSale && variant.saleImageUrl) || variant.images?.[0] || product.imageUrl || product.images?.[0] || "/logo.png"
-        return { "@type": "Product", ...common, "@id": variantUrl + "#product", url: variantUrl, name: `${product.name} — ${variant.size}ml`, size: `${variant.size} ml`, sku: `${product.id}-${variant.size}ml`, image: absoluteUrl(image), inProductGroupWithID: product.id, offers: offer(variantPrice(variant), variant.stock > 0, variantUrl) }
+        return { "@type": "Product", ...common, "@id": variantUrl + "#product", url: variantUrl, name: `${product.name} — ${variant.size}ml`, size: `${variant.size} ml`, sku: `${product.id}-${variant.size}ml`, image: pictures(variant.size), inProductGroupWithID: product.id, offers: offer(variantPrice(variant), variant.stock > 0, variantUrl) }
       }),
     }
   }

@@ -2,11 +2,12 @@ import { getProducts } from "@/lib/catalog"
 import { absoluteUrl, plainText, SITE_NAME } from "@/lib/seo"
 import { calculateSalePrice } from "@/lib/product-pricing"
 import type { Product } from "@/lib/types"
+import { photosFor } from "@/lib/world"
 
 // Google Merchant Center product feed (RSS 2.0 + g: namespace).
 // Add this URL in Merchant Center > Products > Feeds as a scheduled fetch:
 //   https://www.bilalyousaf12.store/feeds/google-merchant.xml
-export const dynamic = "force-dynamic"
+export const dynamic = "force-static"
 
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;")
@@ -49,7 +50,7 @@ function itemsFor(p: Product): Item[] {
   const link = absoluteUrl(`/product/${p.id}`)
   const description = feedDescription(p)
   const name = feedName(p)
-  const baseImages = clean([p.imageUrl, ...(p.images || [])])
+  const baseImages = clean(photosFor(p, p.size))
   const g = gender(p.category || "")
 
   if (p.isTester) {
@@ -79,7 +80,7 @@ function itemsFor(p: Product): Item[] {
       title: `${name} - ${v.size}ml`.slice(0, 150),
       description,
       link: `${link}?size=${v.size}`,
-      images: clean([...(v.images || []), ...baseImages]),
+      images: clean(photosFor(p, v.size)),
       inStock: v.stock > 0,
       price: v.price,
       salePrice: sale < v.price ? sale : undefined,
@@ -129,6 +130,6 @@ ${items.join("\n")}
 </channel></rss>`
 
   return new Response(xml, {
-    headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=0, s-maxage=3600" },
+    headers: { "Content-Type": "application/xml; charset=utf-8" },
   })
 }

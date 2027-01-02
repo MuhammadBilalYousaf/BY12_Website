@@ -1,0 +1,9 @@
+rules_version = '2';
+
+// New pictures and 3D files go to UploadThing. Old files stay readable; nothing new is written here.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /products/{file=**} { allow read: if true; allow write: if false; }
+    match /models/{file=**} { allow read: if true; allow write: if false; }
+  }
+}

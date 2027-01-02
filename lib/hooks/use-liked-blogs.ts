@@ -1,9 +1,6 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { doc, updateDoc, increment, getDoc } from "firebase/firestore"
-import { db } from "@/lib/firebase"
-import { useAuth } from "@/lib/contexts"
 
 const LIKED_BLOGS_KEY = "liked_blogs"
 
@@ -16,7 +13,6 @@ export interface LikedBlog {
 }
 
 export function useLikedBlogs() {
-  const { user } = useAuth()
   const [likedBlogs, setLikedBlogs] = useState<LikedBlog[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -68,15 +64,6 @@ export function useLikedBlogs() {
     setLikedBlogs(updatedBlogs)
     saveLikedBlogs(updatedBlogs)
 
-    // Increment like count in Firestore
-    try {
-      const blogRef = doc(db, "blogs", blog.id)
-      await updateDoc(blogRef, {
-        likeCount: increment(1),
-      })
-    } catch (error) {
-      console.error("Error incrementing like count:", error)
-    }
   }
 
   // Unlike a blog
@@ -85,18 +72,6 @@ export function useLikedBlogs() {
     setLikedBlogs(updatedBlogs)
     saveLikedBlogs(updatedBlogs)
 
-    // Decrement like count in Firestore
-    try {
-      const blogRef = doc(db, "blogs", blogId)
-      const blogDoc = await getDoc(blogRef)
-      if (blogDoc.exists() && (blogDoc.data().likeCount || 0) > 0) {
-        await updateDoc(blogRef, {
-          likeCount: increment(-1),
-        })
-      }
-    } catch (error) {
-      console.error("Error decrementing like count:", error)
-    }
   }
 
   // Toggle like
